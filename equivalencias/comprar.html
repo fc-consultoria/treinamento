@@ -181,7 +181,7 @@ body.largo td.cmp{min-width:200px;width:215px}
 <script src="foto-busca.js?v=2"></script>
 <script src="importa-lista.js?v=8"></script>
 <script src="cliente-codigos.js?v=3"></script>
-<script src="parecidos.js?v=10"></script>
+<script src="parecidos.js?v=11"></script>
 <script src="gira.js?v=1"></script>
 <script>
 const $=s=>document.querySelector(s),esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -902,6 +902,36 @@ function incForn(gi){const g=IDX.g[+gi];if(!g)return;const ja=new Set(g.m.map(m=
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="bt p" data-incok="${g.i}">Incluir no perfil</button><button type="button" class="bt" data-altx>Cancelar</button></div></div>`;
   o.hidden=false;window.__altAnexo=undefined;setTimeout(()=>{const z=$('#altCola');if(z)z.focus();},50);}
 window.incForn=incForn;
+/* ===== abrir e editar o grupo do perfil: peso, código e tirar do grupo (grava equiv_edit, vale na pesquisa, simulação e link do cliente) ===== */
+function grpEdit(gi){const g=IDX.g[+gi];if(!g)return;const M=g.m.filter(m=>m[0]!=='alcoa');const al=g.m.filter(m=>m[0]==='alcoa');
+  let o=document.getElementById('altOv');if(!o){o=document.createElement('div');o.id='altOv';document.body.appendChild(o);}
+  o.innerHTML=`<div class="altmd" role="dialog" aria-label="Editar perfil" style="max-width:min(880px,96vw)"><b style="font:800 21px var(--f-d)">✎ ${esc(g.k.toUpperCase())} · ${esc(g.n||'')}</b>
+   <p class="sub" style="margin:0 0 6px">${esc(IDX.linhas[g.l].n)} · ${M.length} ${M.length===1?'fornecedor':'fornecedores'}${al.length?' · Alcoa '+esc(al.map(m=>m[1]).join(', ')):''}. Corrija o código ou o peso e clique em <b>Salvar</b> na linha. <b>Tirar do grupo</b> separa o código deste perfil (use quando não for igual). Vale na hora na Pesquisa, no Simular pedido e no link dos clientes.</p>
+   <div class="gedl">${M.map((m,j)=>{const img=imgDe(g,m);return `<div class="ged" data-gedrow="${j}"><div class="th" data-zoom="${esc(img)}" data-t="${esc(IDX.forn[m[0]]+' '+m[1])}">${img?`<img src="${esc(img)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('sem desenho'))">`:'<small>sem desenho</small>'}</div>
+     <b>${esc(IDX.forn[m[0]]||m[0])}</b><label>Código<input data-gedc value="${esc(m[1])}"></label><label>Peso (kg/m)<input data-gedp inputmode="decimal" value="${m[2]>0?String(m[2]).replace('.',','):''}"></label>
+     <span class="gbt"><button type="button" class="bt p" data-gedok="${g.i}|${j}">Salvar</button><button type="button" class="bt r" data-gedrm="${g.i}|${j}">Tirar do grupo</button></span></div>`;}).join('')}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="bt" data-incforn="${g.i}" style="border-color:#7c3aed;color:#5b21b6">📸 Incluir fornecedor por print</button><button type="button" class="bt" data-altx>Fechar</button></div></div>`;
+  o.hidden=false;}
+window.grpEdit=grpEdit;
+{const st=document.createElement('style');st.textContent='.gedl{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}.ged{display:grid;grid-template-columns:70px 110px 1fr 120px auto;gap:8px;align-items:center;border:1px solid #e3e9ec;border-radius:10px;padding:6px 8px;background:#fff}.ged .th{height:48px;display:flex;align-items:center;justify-content:center;background:#fafafa;border-radius:6px;overflow:hidden;cursor:zoom-in}.ged .th img{max-width:100%;max-height:46px;object-fit:contain}.ged label{display:flex;flex-direction:column;font-size:11.5px;color:#5d6b76;gap:2px}.ged input{border:1px solid #c4ccd2;border-radius:7px;padding:5px 7px;font:600 14px inherit}.ged .gbt{display:flex;gap:5px}.ged .gbt .bt{padding:4px 9px;font-size:12.5px}@media(max-width:700px){.ged{grid-template-columns:60px 1fr}.ged label,.ged .gbt{grid-column:span 2}}';document.head.appendChild(st);}
+const rebY=()=>{BY={};IDX.g.forEach((y,i)=>{y.i=i;y.m.forEach(m=>{(BY[norm(m[1])]=BY[norm(m[1])]||[]).push(i);});if(y.mc)(BY[norm(y.k)]=BY[norm(y.k)]||[]).push(i);(y.al||[]).forEach(c=>{(BY[norm(c)]=BY[norm(c)]||[]).push(i);});});};
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-grped],[data-gedok],[data-gedrm]');if(!t)return;const d=t.dataset;
+  if(d.grped!=null){grpEdit(d.grped);return;}
+  const [gi,j]=(d.gedok||d.gedrm).split('|').map(Number);const g=IDX.g[gi];if(!g)return;const M=g.m.filter(m=>m[0]!=='alcoa');const m=M[j];if(!m)return;
+  const hoje=new Date().toLocaleDateString('pt-BR');const base={l:g.l,f:m[0],n:'alta',t:'padrao',pg:m[5]||'—',img:/^https?:/.test(m[4]||'')?m[4]:'',em:hoje};
+  if(d.gedrm){if(M.length<2&&!confirm('É o único fornecedor deste perfil. Tirar mesmo assim? O perfil some da pesquisa.'))return;
+    if(!confirm(`Tirar ${IDX.forn[m[0]]} ${m[1]} do perfil ${g.k.toUpperCase()}?`))return;
+    const ev={...base,c:m[1],a:'',p:m[2],o:'Tirado do grupo pela FC (Onde comprar · editar).',off:m[3]==='base'?1:undefined};
+    const {error}=await sb.from('trein_eventos').insert({tipo:'equiv_edit',detalhe:ev});if(error){toast('Não gravou: '+error.message);return;}
+    g.m=g.m.filter(x=>x!==m);rebY();grpEdit(gi);tela();toast('Tirado: '+IDX.forn[m[0]]+' '+m[1]+'.');return;}
+  const row=t.closest('.ged');const c=row.querySelector('[data-gedc]').value.trim().toUpperCase(),p=+String(row.querySelector('[data-gedp]').value).replace(',','.');
+  if(!c||!(p>0)){toast('Preencha o código e o peso.');return;}
+  const mudouC=norm(c)!==norm(m[1]),mudouP=Math.abs(p-(+m[2]||0))>1e-6;if(!mudouC&&!mudouP){toast('Nada mudou.');return;}
+  if(mudouC){const ce=codErrado(c,m[0]);if(ce){toast('⛔ '+c+' é código da '+ce.map(f=>IDX.forn[f]||f).join(' / ')+' no banco.');return;}}
+  const evs=[];if(mudouC)evs.push({...base,c:m[1],a:'',p:m[2],o:'Código corrigido pela FC (Onde comprar · editar): virou '+c+'.',off:m[3]==='base'?1:undefined});
+  evs.push({...base,c,a:g.k,p,o:mudouC?'Código corrigido pela FC (antes '+m[1]+').':'Peso corrigido pela FC (Onde comprar · editar).'});
+  const {error}=await sb.from('trein_eventos').insert(evs.map(x=>({tipo:'equiv_edit',detalhe:x})));if(error){toast('Não gravou: '+error.message);return;}
+  if(mudouC){m[1]=c;m[3]='alta';}m[2]=p;rebY();grpEdit(gi);tela();toast('✔ Salvo: '+IDX.forn[m[0]]+' '+c+' · '+String(p).replace('.',',')+' kg/m.');});
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-incforn],[data-incok]');if(!t)return;const d=t.dataset;
   if(d.incforn!=null){incForn(d.incforn);return;}
   const g=IDX.g[+d.incok];if(!g)return;const am=$('#altAm');const f=$('#altF').value,c=$('#altC').value.trim().toUpperCase(),p=+String($('#altP').value).replace(',','.');
