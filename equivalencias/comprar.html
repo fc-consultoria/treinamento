@@ -181,7 +181,7 @@ body.largo td.cmp{min-width:200px;width:215px}
 <script src="foto-busca.js?v=2"></script>
 <script src="importa-lista.js?v=8"></script>
 <script src="cliente-codigos.js?v=3"></script>
-<script src="parecidos.js?v=8"></script>
+<script src="parecidos.js?v=9"></script>
 <script src="gira.js?v=1"></script>
 <script>
 const $=s=>document.querySelector(s),esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -365,7 +365,7 @@ function resultado(r){
   return `<div class="res">${outras}
   <div class="box cab"><div class="im" data-zoom="${esc(ref.img)}" data-t="${esc(IDX.forn[ref.f]+' '+ref.c)}">${ref.img?`<img src="${esc(ref.img)}" alt="" onerror="this.replaceWith(document.createTextNode('sem desenho'))">`:'<small>sem desenho</small>'}</div>
    <div><div class="cd">${esc(Q.toUpperCase())}</div><div class="nm">${esc(g.n||(IDX.forn[ref.f]+' '+ref.c))}</div><div class="ln">${esc(IDX.linhas[g.l].n)}${g.al&&g.al.length?' · mercado '+esc(g.al.join(', ')):''} · ${R.L.length} ${R.L.length===1?'código':'códigos equivalentes'} · ${esc(CORN[COR])}</div>
-   <div class="acoes noprint" style="margin-top:8px"><button type="button" class="bt ${naRel?'':'p'}" data-addrel ${naRel?'disabled':''}>${naRel?'✓ Está no relatório':'＋ Adicionar ao relatório'}</button><span class="simx"><select id="sxCor" aria-label="Cor do perfil">${CORES.map(([k,t])=>`<option value="${k}" ${COR===k?'selected':''}>${esc(t)}</option>`).join('')}</select><input id="sxB" inputmode="numeric" value="1" aria-label="Barras" title="Barras"><span class="sxu">barras de</span><select id="sxM" aria-label="Tamanho da barra">${MTS.map(m=>`<option value="${m}" ${m===6?'selected':''}>${String(m).replace('.',',')} m</option>`).join('')}</select><button type="button" class="bt" data-addsim>🧮 Levar para a simulação</button><button type="button" class="bt p" data-novasim title="Guarda a simulação atual em Pedidos realizados e começa uma nova só com este perfil">🆕 Levar para nova simulação</button></span></div></div>${abcB}</div>
+   <div class="acoes noprint" style="margin-top:8px"><button type="button" class="bt ${naRel?'':'p'}" data-addrel ${naRel?'disabled':''}>${naRel?'✓ Está no relatório':'＋ Adicionar ao relatório'}</button><span class="simx"><select id="sxCor" aria-label="Cor do perfil">${CORES.map(([k,t])=>`<option value="${k}" ${COR===k?'selected':''}>${esc(t)}</option>`).join('')}</select><input id="sxB" inputmode="numeric" value="1" aria-label="Barras" title="Barras"><span class="sxu">barras de</span><select id="sxM" aria-label="Tamanho da barra">${MTS.map(m=>`<option value="${m}" ${m===6?'selected':''}>${String(m).replace('.',',')} m</option>`).join('')}</select><button type="button" class="bt" data-addsim>🧮 Levar para a simulação</button><button type="button" class="bt p" data-novasim title="Guarda a simulação atual em Pedidos realizados e começa uma nova só com este perfil">🆕 Levar para nova simulação</button></span>${ADM?`<button type="button" class="bt" data-incforn="${g.i}" title="O perfil existe em outro fornecedor e não aparece aqui? Cole o print do catálogo e ele entra no grupo" style="border-color:#7c3aed;color:#5b21b6">📸 Incluir fornecedor que falta (print)</button>`:''}</div></div>${abcB}</div>
   ${mel}${R.L.length===1?`<div class="aviso">Este código ainda não tem equivalente ${ADM?'':'confirmado pela FC '}nos outros fornecedores.</div>`:''}
   ${linhas}
   ${window.FCPar?FCPar.bloco(g,ref):''}
@@ -888,6 +888,35 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-pe
 $('#zmX').onclick=()=>$('#zm').hidden=true;$('#zm').onclick=e=>{if(e.target.id==='zm')$('#zm').hidden=true;};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#zm').hidden=true;});
 document.addEventListener('change',e=>{if(e.target.id==='altA'&&e.target.files[0])altArq(e.target.files[0]);});
+/* ===== incluir fornecedor que falta num perfil (print do catálogo) → entra no grupo e na Conversão de códigos ===== */
+function incForn(gi){const g=IDX.g[+gi];if(!g)return;const ja=new Set(g.m.map(m=>m[0]));const F=Object.keys(IDX.forn).filter(f=>f!=='alcoa'&&!ja.has(f)).sort((a,b)=>String(IDX.forn[a]).localeCompare(IDX.forn[b]));
+  const tem=[...ja].filter(f=>f!=='alcoa').map(f=>IDX.forn[f]||f).join(', ');
+  let o=document.getElementById('altOv');if(!o){o=document.createElement('div');o.id='altOv';document.body.appendChild(o);}
+  o.innerHTML=`<div class="altmd" role="dialog" aria-label="Incluir fornecedor"><b style="font:800 21px var(--f-d)">📸 Incluir fornecedor que falta · ${esc(g.k.toUpperCase())}</b>
+   <p class="sub" style="margin:0 0 6px">${esc(g.n||'')} · ${esc(IDX.linhas[g.l].n)}. Hoje o grupo tem: <b>${esc(tem||'—')}</b>. Cole o print do catálogo do fornecedor que falta: o sistema lê o código e o peso, você confere e salva. O código entra neste grupo (Conversão de códigos) e passa a aparecer na Pesquisa, no Simular pedido e no link dos clientes.</p>
+   <b style="font-size:14px">Print do catálogo</b><div class="altcola" id="altCola" tabindex="0"><b>📋 Cole o print aqui</b><span>Tire o print (Win+Shift+S) e aperte <kbd>Ctrl</kbd>+<kbd>V</kbd> com esta janela aberta · ou arraste a imagem para cá</span><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px"><button type="button" class="bt p" data-altcola>📋 Colar print</button><label class="bt" style="cursor:pointer">📁 Escolher arquivo<input type="file" id="altA" accept="image/*" hidden></label></span></div><small id="altAm" class="altmsg">Com o print, o sistema tenta ler o código e o peso sozinho.</small>
+   <div id="altPv"></div>
+   <label>Fornecedor<select id="altF"><option value="" selected disabled>— escolha o fornecedor —</option>${F.map(f=>`<option value="${f}">${esc(IDX.forn[f])}</option>`).join('')}</select></label>
+   <label>Código no fornecedor<input id="altC" placeholder="Ex.: 30-082"></label>
+   <label>Peso (kg/m)<input id="altP" inputmode="decimal" placeholder="Ex.: 0,111"></label>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="bt p" data-incok="${g.i}">Incluir no perfil</button><button type="button" class="bt" data-altx>Cancelar</button></div></div>`;
+  o.hidden=false;window.__altAnexo=undefined;setTimeout(()=>{const z=$('#altCola');if(z)z.focus();},50);}
+window.incForn=incForn;
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-incforn],[data-incok]');if(!t)return;const d=t.dataset;
+  if(d.incforn!=null){incForn(d.incforn);return;}
+  const g=IDX.g[+d.incok];if(!g)return;const am=$('#altAm');const f=$('#altF').value,c=$('#altC').value.trim().toUpperCase(),p=+String($('#altP').value).replace(',','.');
+  const falta=!f?['#altF','o fornecedor']:!c?['#altC','o código no fornecedor']:!(p>0)?['#altP','o peso (kg/m)']:null;
+  ['#altF','#altC','#altP'].forEach(z=>{$(z).style.borderColor='';$(z).style.boxShadow='';});
+  if(falta){const el=$(falta[0]);el.style.borderColor='#dc2626';el.style.boxShadow='0 0 0 3px #fecaca';el.focus();am.style.color='#dc2626';am.textContent='⚠️ Falta preencher '+falta[1]+'.';return;}
+  const ce=codErrado(c,f);if(ce){am.style.color='#dc2626';am.textContent=`⛔ ${c} já é código da ${ce.map(x=>IDX.forn[x]||x).join(' / ')} no banco, não da ${IDX.forn[f]||f}.`;return;}
+  const outro=(BY[norm(c)]||[]).map(i=>IDX.g[i]).find(y=>y&&y!==g&&y.m.some(m=>m[0]===f&&norm(m[1])===norm(c)));
+  if(outro&&!confirm(`${IDX.forn[f]} ${c} já está no banco em outro grupo (${outro.k} · ${IDX.linhas[outro.l].n}). Mover para ${g.k.toUpperCase()}?`))return;
+  t.disabled=true;t.textContent='Gravando…';const nv=window.__altAnexo;
+  const msg=await levarCatalogo({l:g.l,a:g.k,f,c,p,img:nv&&nv.img||''});
+  if(msg&&/^(⛔|Não)/.test(msg)){t.disabled=false;t.textContent='Incluir no perfil';am.style.color='#dc2626';am.textContent=msg;return;}
+  if(outro&&outro.l===g.l)outro.m=outro.m.filter(m=>!(m[0]===f&&norm(m[1])===norm(c)));
+  if(!msg&&!g.m.some(m=>m[0]===f&&norm(m[1])===norm(c))){t.disabled=false;t.textContent='Incluir no perfil';am.style.color='#dc2626';am.textContent='Não consegui gravar. Tente de novo.';return;}
+  $('#altOv').hidden=true;window.__altAnexo=undefined;tela();toast('✔ '+(IDX.forn[f]||f)+' '+c+' incluído em '+g.k.toUpperCase()+'. Já aparece na Pesquisa e no Simular pedido.');});
 const altAberto=()=>{const o=$('#altOv');return o&&!o.hidden;};
 document.addEventListener('paste',e=>{if(!altAberto())return;const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file'&&/^image\/|pdf$/.test(x.type));if(!it)return;e.preventDefault();const f=it.getAsFile();if(f)altArq(f.name&&f.name!=='image.png'?f:new File([f],'print.png',{type:f.type}));});
 document.addEventListener('dragover',e=>{if(altAberto()&&e.target.closest&&e.target.closest('#altCola')){e.preventDefault();e.target.closest('#altCola').classList.add('on');}});
