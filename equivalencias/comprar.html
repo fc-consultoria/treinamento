@@ -961,13 +961,30 @@ document.addEventListener('click',async e=>{if(!e.target.closest('[data-altcola]
   try{if(!navigator.clipboard||!navigator.clipboard.read)throw 0;const L=await navigator.clipboard.read();for(const c of L){const t=c.types.find(x=>/^image\//.test(x));if(t){const b=await c.getType(t);altArq(new File([b],'print.png',{type:t}));return;}}
     m.textContent='Não há print copiado. Tire o print (Win+Shift+S) e clique de novo, ou aperte Ctrl+V.';}
   catch(_){m.textContent='O navegador não deixou ler a área de transferência: aperte Ctrl+V com esta janela aberta.';}});
+/* prévia do print com botão de recorte */
+function altPrev(img){const pv=$('#altPv');if(!pv)return;pv.innerHTML=`<img src="${img}" alt="" class="altimg" data-altver="1"><div style="margin-top:4px"><button type="button" class="bt" data-altcrop style="padding:4px 10px;font-size:13px">✂️ Recortar a imagem</button> <small style="color:#5d6b76">deixe só o desenho e as informações que interessam</small></div>`;}
+function altCrop(){const A=window.__altAnexo;if(!A||!A.img)return;const ov=document.createElement('div');ov.className='cropov';
+  ov.innerHTML=`<div class="cropbx"><b style="font:800 18px var(--f-d)">✂️ Recortar a imagem</b><small>Clique e arraste sobre a imagem para marcar a parte que fica.</small><div class="cropw"><img src="${A.img}" alt=""><i></i></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bt p" data-cropok disabled>Aplicar recorte</button><button type="button" class="bt" data-cropx>Cancelar</button></div></div>`;
+  document.body.appendChild(ov);const w=ov.querySelector('.cropw'),im=w.querySelector('img'),sel=w.querySelector('i'),ok=ov.querySelector('[data-cropok]');let p0=null,R=null;
+  const pt=e=>{const b=im.getBoundingClientRect();const q=e.touches?e.touches[0]:e;return {x:Math.max(0,Math.min(b.width,q.clientX-b.left)),y:Math.max(0,Math.min(b.height,q.clientY-b.top))};};
+  const draw=()=>{if(!R){sel.style.display='none';return;}sel.style.display='block';Object.assign(sel.style,{left:R.x+'px',top:R.y+'px',width:R.w+'px',height:R.h+'px'});};
+  const dn=e=>{e.preventDefault();p0=pt(e);R=null;draw();};const mv=e=>{if(!p0)return;e.preventDefault();const p=pt(e);R={x:Math.min(p0.x,p.x),y:Math.min(p0.y,p.y),w:Math.abs(p.x-p0.x),h:Math.abs(p.y-p0.y)};draw();};
+  const up=()=>{if(!p0)return;p0=null;if(R&&(R.w<8||R.h<8))R=null;draw();ok.disabled=!R;};
+  w.addEventListener('mousedown',dn);window.addEventListener('mousemove',mv);window.addEventListener('mouseup',up);w.addEventListener('touchstart',dn,{passive:false});w.addEventListener('touchmove',mv,{passive:false});w.addEventListener('touchend',up);
+  const fecha=()=>{window.removeEventListener('mousemove',mv);window.removeEventListener('mouseup',up);ov.remove();};
+  ov.querySelector('[data-cropx]').onclick=fecha;
+  ok.onclick=()=>{if(!R)return;const k=im.naturalWidth/im.getBoundingClientRect().width;const c=document.createElement('canvas');c.width=Math.round(R.w*k);c.height=Math.round(R.h*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,R.x*k,R.y*k,R.w*k,R.h*k,0,0,c.width,c.height);
+    const img=c.toDataURL('image/jpeg',.85);window.__altAnexo={...A,img};altPrev(img);fecha();const m=$('#altAm');if(m){m.style.color='';m.textContent='✂️ Imagem recortada. Confira o código e o peso antes de salvar.';}};}
+document.addEventListener('click',e=>{if(e.target.closest('[data-altcrop]'))altCrop();});
+{const st=document.createElement('style');st.textContent='.cropov{position:fixed;inset:0;z-index:120;background:rgba(10,30,32,.7);display:grid;place-items:center;padding:14px}.cropbx{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;max-width:96vw;max-height:94vh}.cropbx small{color:#5d6b76}.cropw{position:relative;display:inline-block;cursor:crosshair;user-select:none;touch-action:none;align-self:center}.cropw img{display:block;max-width:min(860px,90vw);max-height:72vh;-webkit-user-drag:none;pointer-events:none}.cropw i{position:absolute;display:none;border:2px dashed #f2a51e;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}';document.head.appendChild(st);}
 async function altArq(f){const m=$('#altAm'),pv=$('#altPv');
   const dataUrl=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b);});
   if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){if(f.size>1.5*1024*1024){m.textContent='PDF grande demais para guardar (máx. 1,5 MB). Mande um print da página.';return;}
     window.__altAnexo={pdf:{nome:f.name,dados:await dataUrl(f)}};pv.innerHTML=`<span class="altpdf">📄 ${esc(f.name)}</span>`;m.textContent='PDF anexado.';return;}
   const im=await new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=URL.createObjectURL(f);});
   const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
-  const img=c.toDataURL('image/jpeg',.78);window.__altAnexo={img};pv.innerHTML=`<img src="${img}" alt="" class="altimg" data-altver="1">`;
+  const img=c.toDataURL('image/jpeg',.78);window.__altAnexo={img};altPrev(img);
   m.textContent='Lendo o código e o peso do print…';
   try{if(!window.Tesseract)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
     const big=document.createElement('canvas');const k2=Math.min(3,1800/Math.max(im.width,im.height));big.width=Math.round(im.width*k2);big.height=Math.round(im.height*k2);big.getContext('2d').drawImage(im,0,0,big.width,big.height);
