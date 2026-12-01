@@ -45,11 +45,11 @@
       ${L.length?`<div class="gr">${L.map(o=>card(g,ref,o)).join('')}</div>`:`<p><b>Nenhum perfil com peso até ±${TOL}%.</b> Aumente a tolerância.</p>`}</div>`;}
   /* ===== varredura (só FC): todos os perfis com uma opção de compra ===== */
   const EXCL=new Set(['doro','sha','vg','urb','tc']);/* linhas exclusivas (CDA, Texa Urban) e tubos ficam fora */
-  let VQ='cli',VL='',VN=30;const SELV={};let DIS={},DISok=0;const PED={};
+  let VQ='cli',VL='',VN=30,VB='';const SELV={};let DIS={},DISok=0;const PED={};
   /* "Nenhum é igual" fica gravado online (trein_eventos 'par_dis'): vale em qualquer acesso e para todos os clientes */
   async function disCarrega(){if(DISok)return;DISok=1;let loc={};try{loc=JSON.parse(localStorage.getItem('par-dis')||'{}');}catch(_){}
     try{const q=await sb.from('trein_eventos').select('detalhe').eq('tipo','par_pedido');(q.data||[]).forEach(x=>{const e=x.detalhe;if(e&&e.k)(PED[e.k]=PED[e.k]||[]).push(e);});
-    const r=await sb.from('trein_eventos').select('detalhe').eq('tipo','par_dis');(r.data||[]).forEach(x=>{if(x.detalhe&&x.detalhe.k)DIS[x.detalhe.k]=1;});
+    const r=await sb.from('trein_eventos').select('id,tipo,detalhe').in('tipo',['par_dis','par_reabre']).order('id');(r.data||[]).forEach(x=>{if(!x.detalhe||!x.detalhe.k)return;if(x.tipo==='par_dis')DIS[x.detalhe.k]=1;else delete DIS[x.detalhe.k];});
       const sobe=Object.keys(loc).filter(k=>!DIS[k]);/* leva para o banco o que estava só neste navegador */
       if(sobe.length){const {error}=await sb.from('trein_eventos').insert(sobe.map(k=>({tipo:'par_dis',detalhe:{k,em:new Date().toLocaleDateString('pt-BR')}})));if(!error){sobe.forEach(k=>DIS[k]=1);try{localStorage.removeItem('par-dis');}catch(_){}}}
     }catch(_){Object.assign(DIS,loc);}
@@ -98,18 +98,30 @@
     const todos=IDX.g.filter(g=>!EXCL.has(g.l)&&g.m.some(m=>m[0]!=='alcoa')&&fornDe(g).size<=1&&!DIS[g.l+'|'+g.k]);
     const base=typeof EMP!=='undefined'&&EMP==='fc';const cli=base?[]:todos.filter(doCliente);let L=(VQ==='cli'&&!base)?cli:todos;if(VL)L=L.filter(g=>g.l===VL);
     const lin=[...new Set(todos.map(g=>g.l))];
-    const linhas=L.slice(0,VN).map(g=>{const ref=refDe(g);const C=candidatos(g,ref).slice(0,4);
+    const nq=norm(VB||'');
+    if(nq){const tem=g=>g.m.some(m=>m[0]!=='alcoa'&&norm(m[1]).includes(nq))||norm(g.k).includes(nq)||(g.al||[]).some(c=>norm(c).includes(nq))||g.m.some(m=>m[0]==='alcoa'&&norm(m[1]).includes(nq));
+      const ex=g=>g.m.some(m=>norm(m[1])===nq)||norm(g.k)===nq?0:1;
+      L=IDX.g.filter(g=>g.m.some(m=>m[0]!=='alcoa')&&tem(g)).sort((a,b)=>ex(a)-ex(b));}
+    const refB=g=>{if(!nq)return refDe(g);const m=g.m.find(m=>m[0]!=='alcoa'&&norm(m[1])===nq)||g.m.find(m=>m[0]!=='alcoa'&&norm(m[1]).includes(nq));return m?{f:m[0],c:m[1],p:m[2],img:imgDe(g,m)}:refDe(g);};
+    const situ=g=>{const k=g.l+'|'+g.k;const F=[...fornDe(g)];if(!nq)return '';
+      if(DIS[k])return `<span class="vst d">🚫 marcado “Nenhum é igual”</span><button type="button" class="vre" data-parre="${esc(k)}">↩ Reabrir conferência</button>`;
+      if(F.length>1)return `<span class="vst f">✅ ${F.length} fornecedores: ${esc(F.map(f=>IDX.forn[f]||f).join(', '))}</span>`;
+      return `<span class="vst p">⏳ Pendente · 1 fornecedor</span>`;};
+    const linhas=L.slice(0,VN).map(g=>{const ref=refB(g);const C=candidatos(g,ref).slice(0,nq?8:4);
       return `<div class="vr"><div class="vo"><div class="th" data-zoom="${esc(ref.img)}" data-t="${esc(IDX.forn[ref.f]+' '+ref.c)}">${ref.img?`<img src="${esc(ref.img)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('sem desenho'))">`:'<small>sem desenho</small>'}</div>
         <b>${esc(ref.c)}</b><small>${esc(IDX.forn[ref.f]||ref.f)} · ${esc(IDX.linhas[g.l].n)} · ${n3(ref.p)} kg/m</small>
-        <div class="bts"><button type="button" data-sug="${esc(ref.c)}" data-aba2="busca">Abrir</button><button type="button" data-pardis="${esc(g.l+'|'+g.k)}">Nenhum é igual</button></div>${ADM?confBt(g.i):''}</div>
+        ${situ(g)}<div class="bts"><button type="button" data-sug="${esc(ref.c)}" data-aba2="busca">Abrir</button>${DIS[g.l+'|'+g.k]?'':`<button type="button" data-pardis="${esc(g.l+'|'+g.k)}">Nenhum é igual</button>`}</div>${ADM?confBt(g.i):''}</div>
         <div class="gr">${C.length?C.map(o=>card(g,ref,o,1)).join(''):pedBox(g,ref)}</div></div>`;}).join('');
     return progresso()+`<section class="box par" style="background:#fff"><h1 class="t" style="margin:0">🔁 Varredura · perfis com uma só opção de compra</h1>
       <p>Para cada perfil que hoje só tem um fornecedor, o sistema mostra os perfis dos outros fornecedores da mesma linha com peso próximo, começando pelos de desenho mais parecido. Confira os desenhos, marque <b>Selecionar</b> nos candidatos iguais (pode marcar mais de um) e clique em <b>Confirmar iguais</b>: cada par entra na Conversão de códigos e o item passa a ter comparação de preço. Linhas exclusivas (CDA, Texa Urban) e tubos ficam fora.</p>
-      <div class="tl">${base?`<button type="button" class="on">Todos os perfis (${todos.length})</button>`:`<button type="button" data-varq="cli" class="${VQ==='cli'?'on':''}">Itens do cliente (${cli.length})</button><button type="button" data-varq="todos" class="${VQ==='todos'?'on':''}">Todos (${todos.length})</button>`}
-        <select data-varl style="border:1px solid #d6c08a;border-radius:999px;padding:4px 10px;font:600 13px inherit"><option value="">Todas as linhas</option>${lin.map(l=>`<option value="${l}" ${VL===l?'selected':''}>${esc(IDX.linhas[l].n)}</option>`).join('')}</select></div>
-      <datalist id="pedForn">${Object.values(IDX.forn||{}).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${tolBts()}<p><b>${L.length}</b> perfis nesta lista.</p>${linhas||'<p class="vazio">Nenhum perfil com uma só opção nesta lista. 👏</p>'}
+      <form class="vbus" data-varbf><input name="q" value="${esc(VB)}" placeholder="Buscar código do perfil (qualquer fornecedor) para nova conferência" autocomplete="off"><button type="submit">🔎 Buscar</button>${VB?'<button type="button" class="lp" data-varblimpa>✕ Limpar busca</button>':''}</form>
+      ${nq?'':`<div class="tl">${base?`<button type="button" class="on">Todos os perfis (${todos.length})</button>`:`<button type="button" data-varq="cli" class="${VQ==='cli'?'on':''}">Itens do cliente (${cli.length})</button><button type="button" data-varq="todos" class="${VQ==='todos'?'on':''}">Todos (${todos.length})</button>`}
+        <select data-varl style="border:1px solid #d6c08a;border-radius:999px;padding:4px 10px;font:600 13px inherit"><option value="">Todas as linhas</option>${lin.map(l=>`<option value="${l}" ${VL===l?'selected':''}>${esc(IDX.linhas[l].n)}</option>`).join('')}</select></div>`}
+      <datalist id="pedForn">${Object.values(IDX.forn||{}).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${tolBts()}${nq?`<p><b>${L.length}</b> ${L.length===1?'perfil encontrado':'perfis encontrados'} com “${esc(VB)}” · aparecem todos (pendentes, já feitos e marcados como “Nenhum é igual”). Os candidatos são de fornecedores que ainda não estão no grupo, na mesma linha.</p>`:`<p><b>${L.length}</b> perfis nesta lista.</p>`}${linhas||(nq?'<p class="vazio">Nenhum perfil com esse código no banco. Confira a digitação ou informe o código pelo campo “Empresa / Código do item”.</p>':'<p class="vazio">Nenhum perfil com uma só opção nesta lista. 👏</p>')}
       ${L.length>VN?`<p style="text-align:center"><button type="button" class="bt p" data-varmais>Ver mais ${Math.min(30,L.length-VN)}</button></p>`:''}</section>`;}
   const css2=`.par .vr{display:grid;grid-template-columns:200px 1fr;gap:12px;border-top:1px solid #eadfc2;padding:12px 0}.par .vo{display:flex;flex-direction:column;gap:4px}.par .vo .th{height:80px;display:flex;align-items:center;justify-content:center;background:#fafafa;border-radius:8px;cursor:zoom-in;overflow:hidden}.par .vo .th img{max-width:100%;max-height:76px;object-fit:contain}.par .vo small{color:#5d6b76;font-size:12.5px}.par .vr .gr{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.par .vr .it .th{height:64px}.par .vr .it .th img{max-height:60px}
+.par .vbus{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.par .vbus input{flex:1;min-width:240px;max-width:520px;border:1.5px solid #0f6b70;border-radius:10px;padding:9px 12px;font:600 15px inherit;text-transform:uppercase}.par .vbus input::placeholder{text-transform:none;font-weight:500}.par .vbus button{border:0;background:#0f6b70;color:#fff;border-radius:10px;padding:8px 14px;font:700 14px inherit;cursor:pointer}.par .vbus button.lp{background:#fff;color:#92400e;border:1px solid #d6c08a}
+.par .vst{display:inline-block;border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700;line-height:1.3}.par .vst.d{background:#f1f5f9;color:#475569}.par .vst.f{background:#dcfce7;color:#166534}.par .vst.p{background:#fef9c3;color:#854d0e}.par .vre{border:1px solid #92400e;background:#fff;color:#92400e;border-radius:8px;padding:4px 9px;font:700 12.5px inherit;cursor:pointer;align-self:flex-start}
 @media(max-width:640px){.par .vr{grid-template-columns:1fr}}`;
   /* confirma o par: o código que está sozinho vai para o grupo que tem mais fornecedores */
   async function confirma(dados){const [gi,l,k2,f2,c2]=dados.split('|');const g=IDX.g[+gi],h=IDX.g.find(y=>y.l===l&&y.k===k2);if(!g||!h)return;
@@ -134,14 +146,17 @@
     evs.forEach(({detalhe:ed})=>{IDX.g.forEach(y=>{if(y.l===l&&y!==alvo)y.m=y.m.filter(m=>!(m[0]===ed.f&&m[1]===ed.c));});alvo.m.push([ed.f,ed.c,ed.p,'alta',ed.img,ed.pg,1]);});
     BY={};IDX.g.forEach((y,i)=>{y.i=i;y.m.forEach(m=>{(BY[norm(m[1])]=BY[norm(m[1])]||[]).push(i);});if(y.mc)(BY[norm(y.k)]=BY[norm(y.k)]||[]).push(i);(y.al||[]).forEach(c=>{(BY[norm(c)]=BY[norm(c)]||[]).push(i);});});
     delete SELV[gi];toast(`✔ ${P.length} par${P.length>1?'es gravados':' gravado'} na Conversão de códigos: ${ref[1]} → ${alvo.k}`);tela();}
-  document.addEventListener('click',e=>{const t=e.target.closest('[data-partol],[data-parok],[data-parconf],[data-varq],[data-varmais],[data-pardis],[data-aba2]');if(!t)return;const d=t.dataset;
+  document.addEventListener('click',e=>{const t=e.target.closest('[data-partol],[data-parok],[data-parconf],[data-varq],[data-varmais],[data-pardis],[data-parre],[data-varblimpa],[data-aba2]');if(!t)return;const d=t.dataset;
     if(d.partol){TOL=+d.partol;try{localStorage.setItem('par-tol',TOL);}catch(_){}tela();}
     else if(d.parok)confirma(d.parok);
     else if(d.parconf){if(!t.disabled)confirmaVarios(d.parconf);}
     else if(d.varq){VQ=d.varq;VN=30;tela();}
     else if(d.varmais!=null){VN+=30;tela();}
     else if(d.pardis){const k=d.pardis;DIS[k]=1;tela();sb.from('trein_eventos').insert({tipo:'par_dis',detalhe:{k,em:new Date().toLocaleDateString('pt-BR')}}).then(({error})=>{if(error){delete DIS[k];toast('Não gravou: '+error.message);tela();}});}
+    else if(d.parre){const k=d.parre;const tinha=DIS[k];delete DIS[k];tela();sb.from('trein_eventos').insert({tipo:'par_reabre',detalhe:{k,em:new Date().toLocaleDateString('pt-BR')}}).then(({error})=>{if(error){if(tinha)DIS[k]=1;toast('Não gravou: '+error.message);tela();}else toast('↩ Conferência reaberta: o perfil volta para Pendente.');});}
+    else if(d.varblimpa!=null){VB='';VN=30;tela();}
     else if(d.aba2){ABA=d.aba2;}});
+  document.addEventListener('submit',e=>{const fm=e.target.closest('[data-varbf]');if(!fm)return;e.preventDefault();VB=fm.q.value.trim();VN=30;tela();setTimeout(()=>{const i=document.querySelector('[data-varbf] input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},30);});
   document.addEventListener('submit',async e=>{const fm=e.target.closest('[data-pedf]');if(!fm)return;e.preventDefault();
     const f=fm.f.value.trim(),c=fm.c.value.trim();if(!f||!c)return;const [rf,rc]=fm.dataset.ref.split('|');const b=fm.querySelector('button');b.disabled=true;b.textContent='Enviando…';
     const ed={k:fm.dataset.pedf,ref_f:rf,ref_c:rc,f,c,em:new Date().toLocaleDateString('pt-BR')};
