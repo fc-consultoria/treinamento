@@ -157,6 +157,12 @@ tr.hl td{background:#fff3c4!important;transition:background .4s}
 .altan{display:flex;flex-direction:column;gap:4px}.altcola{border:2px dashed #0f6b70;border-radius:12px;background:#eef6f5;padding:14px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;outline:none}.altcola.on,.altcola:focus{background:#d9efec;border-color:#f2a51e}.altcola>b{font-size:17px;color:#0f6b70}.altcola>span{font-size:13px;color:#5d6b76}.altcola kbd{background:#fff;border:1px solid #c4ccd2;border-radius:4px;padding:0 5px;font:700 12px monospace}.altmsg{display:block;font-weight:500;color:#5d6b76;margin-top:4px}.altan small{font-weight:500;color:#5d6b76}.altimg{max-width:100%;max-height:180px;border:1px solid #d6dee4;border-radius:8px;cursor:zoom-in}.altpdf{font-weight:700}
 .altmini{width:34px;height:34px;object-fit:cover;border-radius:5px;float:left;margin-right:6px;cursor:zoom-in}.altlb{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.85);display:grid;place-items:center;padding:16px;cursor:zoom-out}.altlb img{max-width:100%;max-height:100%;border-radius:8px}
 .rgb{margin-top:6px;padding:6px 8px;border:1px solid #9ad0cc;background:#eef8f7;border-radius:8px;font-size:13px;display:flex;flex-direction:column;gap:2px}.rgb small{color:var(--mu,#5d6b76)}.rgb span{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}.rgb button,.rgsv{border:1px solid #0f6b70;background:#fff;color:#0f6b70;border-radius:7px;padding:2px 8px;font:600 12px var(--f-b);cursor:pointer}.rgsv{margin-top:6px;background:#0f6b70;color:#fff}@media print{.rgsv,.rgb button{display:none}}
+/* Simular pedido: página larga para caber todas as colunas */
+body.largo main,body.largo .top .w{max-width:min(1680px,100%)}
+body.largo #app table th,body.largo #app table td{padding:7px 6px}
+body.largo .kgsum{white-space:normal;max-width:150px;font-size:12px;line-height:1.25}
+body.largo td.cmp{min-width:200px;width:215px}
+@media(max-width:1500px){body.largo main{padding-left:8px;padding-right:8px}body.largo #app table{font-size:13px}body.largo .simim .th{width:72px;height:56px}body.largo .simim{min-width:80px}}
 .simim{min-width:96px;text-align:center}.simqr{display:block;width:60px;margin-top:6px;cursor:zoom-in}.simqr img{width:60px;height:60px;display:block;border:1px solid #d8e2e6;border-radius:6px;background:#fff;padding:2px}.simim .th{display:block;width:88px;height:64px;margin:0 auto;cursor:zoom-in;background:#fff;border:1px solid #d8e2e6;border-radius:8px;overflow:hidden}.simim .th img{width:100%;height:100%;object-fit:contain}
 </style>
 </head>
@@ -296,7 +302,7 @@ function abas(){const n=REL.length;const A=[['busca','🔎 Pesquisar'],['precos'
   if(ADM){if(BASE())A.push(['fcli','🏭 Fornecedores por cliente'],['uso','👀 Acompanhamento'],['var','🔁 Varredura']);else A.push(['abc','📊 Curva ABC'],['uso','👀 Acompanhamento']);}
   if(((ABA==='var'||ABA==='fcli')&&!BASE())||(ABA==='abc'&&BASE()))ABA='busca';
   return `<nav class="abas noprint">${A.map(([k,t])=>`<button type="button" data-aba="${k}" class="${ABA===k?'on':''}">${t}</button>`).join('')}</nav>`;}
-function tela(){const a=$('#app');
+function tela(){const a=$('#app');document.body.classList.toggle('largo',ABA==='sim');
   const demo=LOCAL?`<div class="aviso noprint">🧪 <b>Modo demonstração.</b> Os preços ficam guardados só neste aparelho até a FC ativar o banco de dados desta ferramenta.</div>`:'';
   let h='';if(ABA==='busca')h=telaBusca();else if(ABA==='precos')h=telaPrecos();else if(ABA==='rel')h=telaRel();else if(ABA==='sim')h=telaSim();else if(ABA==='abc')h=telaAbc();else if(ABA==='fcli')h=telaFcli();else if(ABA==='var')h=window.FCPar?FCPar.tela():'';else if(ABA==='uso')h='<div class="box"><p class="vazio">Carregando o acompanhamento…</p></div>';
   a.innerHTML=abas()+demo+h;if(ABA==='uso')telaUso();if(ABA==='busca'){const i=$('#q');if(i&&!Q)i.focus();}}
