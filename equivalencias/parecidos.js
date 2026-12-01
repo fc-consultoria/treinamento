@@ -45,10 +45,11 @@
       ${L.length?`<div class="gr">${L.map(o=>card(g,ref,o)).join('')}</div>`:`<p><b>Nenhum perfil com peso até ±${TOL}%.</b> Aumente a tolerância.</p>`}</div>`;}
   /* ===== varredura (só FC): todos os perfis com uma opção de compra ===== */
   const EXCL=new Set(['doro','sha','vg','urb','tc']);/* linhas exclusivas (CDA, Texa Urban) e tubos ficam fora */
-  let VQ='cli',VL='',VN=30,VB='';const SELV={};let DIS={},DISok=0;const PED={};
+  let VQ='cli',VL='',VN=30,VB='';const REC={};const SELV={};let DIS={},DISok=0;const PED={};
   /* "Nenhum é igual" fica gravado online (trein_eventos 'par_dis'): vale em qualquer acesso e para todos os clientes */
   async function disCarrega(){if(DISok)return;DISok=1;let loc={};try{loc=JSON.parse(localStorage.getItem('par-dis')||'{}');}catch(_){}
     try{const q=await sb.from('trein_eventos').select('detalhe').eq('tipo','par_pedido');(q.data||[]).forEach(x=>{const e=x.detalhe;if(e&&e.k)(PED[e.k]=PED[e.k]||[]).push(e);});
+    try{const rc=await sb.from('trein_eventos').select('detalhe').eq('tipo','par_reconf').order('id');(rc.data||[]).forEach(x=>{if(x.detalhe&&x.detalhe.k)REC[x.detalhe.k]=x.detalhe.em||'';});}catch(_){}
     const r=await sb.from('trein_eventos').select('id,tipo,detalhe').in('tipo',['par_dis','par_reabre']).order('id');(r.data||[]).forEach(x=>{if(!x.detalhe||!x.detalhe.k)return;if(x.tipo==='par_dis')DIS[x.detalhe.k]=1;else delete DIS[x.detalhe.k];});
       const sobe=Object.keys(loc).filter(k=>!DIS[k]);/* leva para o banco o que estava só neste navegador */
       if(sobe.length){const {error}=await sb.from('trein_eventos').insert(sobe.map(k=>({tipo:'par_dis',detalhe:{k,em:new Date().toLocaleDateString('pt-BR')}})));if(!error){sobe.forEach(k=>DIS[k]=1);try{localStorage.removeItem('par-dis');}catch(_){}}}
@@ -110,7 +111,7 @@
     const linhas=L.slice(0,VN).map(g=>{const ref=refB(g);const C=candidatos(g,ref).slice(0,nq?8:4);
       return `<div class="vr"><div class="vo"><div class="th" data-zoom="${esc(ref.img)}" data-t="${esc(IDX.forn[ref.f]+' '+ref.c)}">${ref.img?`<img src="${esc(ref.img)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('sem desenho'))">`:'<small>sem desenho</small>'}</div>
         <b>${esc(ref.c)}</b><small>${esc(IDX.forn[ref.f]||ref.f)} · ${esc(IDX.linhas[g.l].n)} · ${n3(ref.p)} kg/m</small>
-        ${situ(g)}<div class="bts"><button type="button" data-sug="${esc(ref.c)}" data-aba2="busca">Abrir</button>${DIS[g.l+'|'+g.k]?'':`<button type="button" data-pardis="${esc(g.l+'|'+g.k)}">Nenhum é igual</button>`}${ADM?`<button type="button" data-incforn="${g.i}" style="border-color:#7c3aed;color:#5b21b6">📸 Incluir por print</button>`:''}</div>${ADM?confBt(g.i):''}</div>
+        ${situ(g)}<div class="bts"><button type="button" data-sug="${esc(ref.c)}" data-aba2="busca">Abrir</button>${DIS[g.l+'|'+g.k]?'':`<button type="button" data-pardis="${esc(g.l+'|'+g.k)}">Nenhum é igual</button>`}${ADM?`<button type="button" data-incforn="${g.i}" style="border-color:#7c3aed;color:#5b21b6">📸 Incluir por print</button>`:''}</div>${REC[g.l+'|'+g.k]!=null?`<span class="vst f">✔ Conferido de novo${REC[g.l+'|'+g.k]?' em '+esc(REC[g.l+'|'+g.k]):''}</span>`:''}<div class="bts"><button type="button" class="${REC[g.l+'|'+g.k]!=null?'':'ok'}" data-parrec="${esc(g.l+'|'+g.k)}">✔ Fiz a conferência novamente</button></div>${ADM?confBt(g.i):''}</div>
         <div class="gr">${C.length?C.map(o=>card(g,ref,o,1)).join('')+(ADM?`<button type="button" class="incc" data-incforn="${g.i}"><b>📸</b>Outro fornecedor tem este perfil e não aparece aqui?<span>Incluir por print</span></button>`:''):pedBox(g,ref)}</div></div>`;}).join('');
     return progresso()+`<section class="box par" style="background:#fff"><h1 class="t" style="margin:0">🔁 Varredura · perfis com uma só opção de compra</h1>
       <p>Para cada perfil que hoje só tem um fornecedor, o sistema mostra os perfis dos outros fornecedores da mesma linha com peso próximo, começando pelos de desenho mais parecido. Confira os desenhos, marque <b>Selecionar</b> nos candidatos iguais (pode marcar mais de um) e clique em <b>Confirmar iguais</b>: cada par entra na Conversão de códigos e o item passa a ter comparação de preço. Linhas exclusivas (CDA, Texa Urban) e tubos ficam fora.</p>
@@ -147,7 +148,7 @@
     evs.forEach(({detalhe:ed})=>{IDX.g.forEach(y=>{if(y.l===l&&y!==alvo)y.m=y.m.filter(m=>!(m[0]===ed.f&&m[1]===ed.c));});alvo.m.push([ed.f,ed.c,ed.p,'alta',ed.img,ed.pg,1]);});
     BY={};IDX.g.forEach((y,i)=>{y.i=i;y.m.forEach(m=>{(BY[norm(m[1])]=BY[norm(m[1])]||[]).push(i);});if(y.mc)(BY[norm(y.k)]=BY[norm(y.k)]||[]).push(i);(y.al||[]).forEach(c=>{(BY[norm(c)]=BY[norm(c)]||[]).push(i);});});
     delete SELV[gi];toast(`✔ ${P.length} par${P.length>1?'es gravados':' gravado'} na Conversão de códigos: ${ref[1]} → ${alvo.k}`);tela();}
-  document.addEventListener('click',e=>{const t=e.target.closest('[data-partol],[data-parok],[data-parconf],[data-varq],[data-varmais],[data-pardis],[data-parre],[data-varblimpa],[data-aba2]');if(!t)return;const d=t.dataset;
+  document.addEventListener('click',e=>{const t=e.target.closest('[data-partol],[data-parok],[data-parconf],[data-varq],[data-varmais],[data-pardis],[data-parre],[data-parrec],[data-varblimpa],[data-aba2]');if(!t)return;const d=t.dataset;
     if(d.partol){TOL=+d.partol;try{localStorage.setItem('par-tol',TOL);}catch(_){}tela();}
     else if(d.parok)confirma(d.parok);
     else if(d.parconf){if(!t.disabled)confirmaVarios(d.parconf);}
@@ -155,6 +156,7 @@
     else if(d.varmais!=null){VN+=30;tela();}
     else if(d.pardis){const k=d.pardis;DIS[k]=1;tela();sb.from('trein_eventos').insert({tipo:'par_dis',detalhe:{k,em:new Date().toLocaleDateString('pt-BR')}}).then(({error})=>{if(error){delete DIS[k];toast('Não gravou: '+error.message);tela();}});}
     else if(d.parre){const k=d.parre;const tinha=DIS[k];delete DIS[k];tela();sb.from('trein_eventos').insert({tipo:'par_reabre',detalhe:{k,em:new Date().toLocaleDateString('pt-BR')}}).then(({error})=>{if(error){if(tinha)DIS[k]=1;toast('Não gravou: '+error.message);tela();}else toast('↩ Conferência reaberta: o perfil volta para Pendente.');});}
+    else if(d.parrec){const k=d.parrec;const em=new Date().toLocaleDateString('pt-BR');const ant=REC[k];REC[k]=em;tela();sb.from('trein_eventos').insert({tipo:'par_reconf',detalhe:{k,em}}).then(({error})=>{if(error){if(ant==null)delete REC[k];else REC[k]=ant;toast('Não gravou: '+error.message);tela();}else toast('✔ Conferência registrada em '+em+'.');});}
     else if(d.varblimpa!=null){VB='';VN=30;tela();}
     else if(d.aba2){ABA=d.aba2;}});
   document.addEventListener('submit',e=>{const fm=e.target.closest('[data-varbf]');if(!fm)return;e.preventDefault();VB=fm.q.value.trim();VN=30;tela();setTimeout(()=>{const i=document.querySelector('[data-varbf] input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},30);});
