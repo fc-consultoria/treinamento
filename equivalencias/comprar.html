@@ -368,7 +368,7 @@ function resultado(r){
    <div class="acoes noprint" style="margin-top:8px"><button type="button" class="bt ${naRel?'':'p'}" data-addrel ${naRel?'disabled':''}>${naRel?'✓ Está no relatório':'＋ Adicionar ao relatório'}</button><span class="simx"><select id="sxCor" aria-label="Cor do perfil">${CORES.map(([k,t])=>`<option value="${k}" ${COR===k?'selected':''}>${esc(t)}</option>`).join('')}</select><input id="sxB" inputmode="numeric" value="1" aria-label="Barras" title="Barras"><span class="sxu">barras de</span><select id="sxM" aria-label="Tamanho da barra">${MTS.map(m=>`<option value="${m}" ${m===6?'selected':''}>${String(m).replace('.',',')} m</option>`).join('')}</select><button type="button" class="bt" data-addsim>🧮 Levar para a simulação</button><button type="button" class="bt p" data-novasim title="Guarda a simulação atual em Pedidos realizados e começa uma nova só com este perfil">🆕 Levar para nova simulação</button></span></div></div>${abcB}</div>
   ${mel}${R.L.length===1?`<div class="aviso">Este código ainda não tem equivalente ${ADM?'':'confirmado pela FC '}nos outros fornecedores.</div>`:''}
   ${linhas}
-  ${window.FCPar?FCPar.bloco(g,ref):''}
+  
   <p class="sub" style="font-size:13px">Barra de ${BARRA} m. Compra mínima por item em kg, arredondada para barras inteiras. ${COR!=='natural'?'Preço com acabamento = natural + acréscimo da cor por kg. ':''}Os pares vêm da Conversão de códigos da FC: confira o desenho antes de fechar a compra.${meta?' '+esc(meta):''}</p></div>`;}
 
 /* ===== filtro enquanto digita ===== */
