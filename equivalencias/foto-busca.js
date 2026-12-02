@@ -4,7 +4,7 @@
    Uso: FCFoto.ligar({idx:'foto-ext.json', tem:codigo=>bool, ir:codigo=>void}) */
 (function(){
   const G=16,TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  let CFG=null,IDX=null,IMG=null,SELR=null;
+  let CFG=null,IDX=null,IMG=null,SELR=null,ULT=null;
   const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const css=`#fbFoto{border:1px solid #c4ccd2;background:#fff;border-radius:10px;padding:0 12px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:6px;color:#13232e}
   #fbM{position:fixed;inset:0;background:rgba(10,20,28,.6);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
@@ -25,6 +25,7 @@
   #fbM .cd img{width:100%;height:80px;object-fit:contain;background:#fff}
   #fbM .cd b{display:block;font-size:14px}#fbM .cd small{color:#5d6b76;font-size:11.5px}
   #fbM .cod{display:inline-block;border:2px solid #0f6b70;color:#0f4f53;border-radius:8px;padding:4px 10px;font-weight:800;margin:0 6px 6px 0;cursor:pointer;background:#e7f3f4}
+  #fbM .nv{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border:2px dashed #7c3aed;border-radius:12px;background:#f5f3ff}#fbM .nv b{display:block;font-size:15px;color:#5b21b6}#fbM .nv span{font-size:13px;color:#40525e}#fbM .nv button.p{background:#7c3aed;border-color:#7c3aed}
   #fbM .cod.x{border-color:#c4ccd2;color:#8a979f;background:#fff;cursor:default;text-decoration:line-through}`;
   function st(){if(document.getElementById('fbCss'))return;const s=document.createElement('style');s.id='fbCss';s.textContent=css;document.head.appendChild(s);}
   function botao(){const f=document.getElementById('fb');if(!f||f.querySelector('#fbFoto'))return;
@@ -42,7 +43,7 @@
     dz.ondragover=e=>{e.preventDefault();dz.classList.add('on');};dz.ondragleave=()=>dz.classList.remove('on');
     dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)carrega(f);};
     m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-x]'))fechar();else if(e.target.closest('[data-go]'))buscar();
-      else if(e.target.closest('[data-limpa]')){SELR=null;desenha();}else if(e.target.closest('[data-nova]'))inp.click();
+      else if(e.target.closest('[data-limpa]')){SELR=null;desenha();}else if(e.target.closest('[data-nova]'))inp.click();else if(e.target.closest('[data-novo]'))novo();
       else{const c=e.target.closest('[data-cod]');if(c){const v=c.dataset.cod;fechar();CFG.ir(v);}}});
     document.addEventListener('paste',colar);document.addEventListener('keydown',tecla);}
   function fechar(){const m=document.getElementById('fbM');if(m)m.remove();document.removeEventListener('paste',colar);document.removeEventListener('keydown',tecla);}
@@ -112,6 +113,11 @@
       h+=`<h3 style="font-size:16px;margin-top:12px">2) Desenhos mais parecidos</h3><p class="n">${achou.length?'Para conferir: ':''}clique no perfil certo para ver as opções. Se nenhum servir, marque só o perfil na imagem (arrastando o mouse) e clique em Buscar de novo.</p>
        <div class="gr">${top.map(([s,x],i)=>`<div class="cd" data-cod="${esc(x[0])}" title="semelhança ${Math.max(0,Math.round((1-s)*100))}%"><img loading="lazy" src="${esc(x[3])}?v=2" alt=""><b>${esc(x[0])}</b><small>${esc((CFG.forn&&CFG.forn(x[1]))||x[1])}${i===0?' · mais parecido':''}</small></div>`).join('')}</div>`;}
     catch(_){h+='<p class="n">Não consegui comparar o desenho desta imagem.</p>';}
+    /* 02/12/2026: não achou → incluir o perfil na base (e já levar para a compra) */
+    if(CFG.novo){ULT={cv,nao,txt};h+=`<div class="nv"><div><b>Não achou o perfil?</b><span>Inclua este perfil na base com o fornecedor, o código e o peso. Ele passa a aparecer na Pesquisa e dá para lançar direto no Simular pedido.</span></div><button type="button" class="p" data-novo>➕ Incluir na base</button></div>`;}
     res.innerHTML=h;bt.disabled=false;}
+  function novo(){if(!ULT||!CFG.novo)return;const cv=ULT.cv;const k=Math.min(1,900/Math.max(cv.width,cv.height)),c=document.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0,c.width,c.height);
+    const info={img:c.toDataURL('image/jpeg',.82),cods:ULT.nao||[],txt:ULT.txt||''};fechar();CFG.novo(info);}
   window.FCFoto={ligar(cfg){CFG=cfg;st();botao();new MutationObserver(botao).observe(document.body,{childList:true,subtree:true});},_cand:candidatos,_desc:desc};
 })();

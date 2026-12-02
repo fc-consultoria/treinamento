@@ -178,7 +178,7 @@ body.largo td.cmp{min-width:200px;width:215px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="../atualiza.js"></script>
 <script src="../auth.js"></script>
-<script src="foto-busca.js?v=2"></script>
+<script src="foto-busca.js?v=3"></script>
 <script src="importa-lista.js?v=8"></script>
 <script src="cliente-codigos.js?v=3"></script>
 <script src="parecidos.js?v=11"></script>
@@ -208,7 +208,7 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 function marca(t){const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="460" height="300"><g transform="rotate(-24 230 150)" font-family="Barlow,Arial,sans-serif" text-anchor="middle" fill="#0f4f53" fill-opacity=".04"><text x="230" y="150" font-size="24" font-weight="800">FC CONSULTORIA EM ESQUADRIA</text><text x="230" y="176" font-size="13">${t}</text></g></svg>`;const w=document.createElement('div');w.id='wm';w.style.backgroundImage=`url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;document.body.appendChild(w);}
 
 /* ===== estado ===== */
-let ADM=false,EMP='',EMPS=[],IDX=null,BY={},OK={},DADOS={forn:{},abc:{},meta:null,nome:''},LOCAL=false;
+const NOVOL='fcnovo';let ADM=false,EMP='',EMPS=[],IDX=null,BY={},OK={},DADOS={forn:{},abc:{},meta:null,nome:''},LOCAL=false;
 let ABA='busca',Q='',COR='natural',MODO='barra',SEL=null;
 const st=ls.get('fc_compra_pref',{});if(st.cor)COR=st.cor;if(st.modo)MODO=st.modo;
 const salvaPref=()=>ls.set('fc_compra_pref',{cor:COR,modo:MODO});
@@ -227,7 +227,10 @@ async function carregaIndice(){
   try{if(ADM){const r=await sb.from('trein_eventos').select('detalhe,criado_em').eq('tipo','equiv_edit').order('criado_em');ed=(r.data||[]).map(x=>x.detalhe);}
       else{const r=await sb.rpc('equiv_edits_lista',{p_chave:KEY});ed=r.data||[];}}catch(_){}
   const last={};ed.forEach(x=>{if(x&&x.f&&x.c)last[(x.l||'suprema')+'|'+x.f+'|'+x.c]=x;});
+  if(!IDX.linhas[NOVOL])IDX.linhas[NOVOL]={n:'Incluídos pela FC',img:''};
   Object.values(last).forEach(x=>{const l=x.l||'suprema';
+    /* 02/12/2026: perfil novo incluído pela busca por foto (não existia na base): cria o grupo */
+    if(x.novo&&x.a&&!IDX.g.some(y=>y.l===l&&y.k===x.a))IDX.g.push({l,k:x.a,n:x.gn||'Perfil incluído pela FC',m:[]});
     IDX.g.forEach(g=>{if(g.l===l&&!(x.a&&g.k===x.a))g.m=g.m.filter(m=>!(m[0]===x.f&&norm(m[1])===norm(x.c)&&(m[3]!=='base'||(g.sp&&x.a)||x.off)));});/* x.off: código desativado da pesquisa pela FC */
     if(!x.a)return;const g=IDX.g.find(y=>y.l===l&&y.k===x.a);const p=x.p!=null&&x.p!==''?+x.p:null;if(!g||!p)return;
     /* mesmo fornecedor + mesmo código já no grupo: atualiza o que existe em vez de duplicar (ex.: FBK DS-08018 aparecia 2x, com e sem preço) */
@@ -240,7 +243,7 @@ async function carregaIndice(){
 }
 const CLIV=new Set();/* códigos que o cliente já compra (planilha dele): sempre visíveis */
 const visivel=(g,m)=>{if(CLIV.has(norm(m[1])))return true;if(!ADM&&LIB()&&m[3]!=='base'&&m[0]!==REFF&&!LIB().includes(m[0]))return false;return ADM||m[3]==='base'||m[3]==='alta'||OK[g.k+'|'+m[1]];};
-function imgDe(g,m){if(m[4])return m[4];if(g.l==='tc')return '';const L=IDX.linhas[g.l];const pasta=(m[3]==='base'&&!g.sp)?'alcoa':m[0];return L.img+pasta+'/'+encodeURIComponent(m[1])+'.webp?v=3';}
+function imgDe(g,m){if(m[4])return m[4];if(g.l==='tc'||g.l===NOVOL)return '';const L=IDX.linhas[g.l];const pasta=(m[3]==='base'&&!g.sp)?'alcoa':m[0];return L.img+pasta+'/'+encodeURIComponent(m[1])+'.webp?v=3';}
 const linhaF=(g,f)=>((IDX.lnf[g.l]||{})[f])||IDX.linhas[g.l].n;
 function buscar(q,semCli){const k=norm(q);if(!k)return [];
   /* código próprio do cliente (ex.: Guaporé PLK544 = Texa TBXL028): grupos do código que ele compra vêm primeiro.
@@ -952,6 +955,55 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-incf
   if(outro&&outro.l===g.l)outro.m=outro.m.filter(m=>!(m[0]===f&&norm(m[1])===norm(c)));
   if(!msg&&!g.m.some(m=>m[0]===f&&norm(m[1])===norm(c))){t.disabled=false;t.textContent='Incluir no perfil';am.style.color='#dc2626';am.textContent='Não consegui gravar. Tente de novo.';return;}
   $('#altOv').hidden=true;window.__altAnexo=undefined;tela();toast('✔ '+(IDX.forn[f]||f)+' '+c+' incluído em '+g.k.toUpperCase()+'. Já aparece na Pesquisa e no Simular pedido.');});
+/* ===== 02/12/2026: busca por foto não achou → incluir o perfil na base e já levar para a compra (só FC) ===== */
+function fornPrefixo(c){const p=(String(c||'').toUpperCase().match(/^[A-Z]{2,5}/)||[''])[0];if(!p)return '';const N={};
+  IDX.g.forEach(g=>g.m.forEach(m=>{if(m[0]!=='alcoa'&&String(m[1]).toUpperCase().replace(/[^A-Z0-9]/g,'').startsWith(p)&&/\d/.test(String(m[1]).slice(p.length,p.length+2)))N[m[0]]=(N[m[0]]||0)+1;}));
+  const o=Object.entries(N).sort((a,b)=>b[1]-a[1]);return o.length&&o[0][1]>=2?o[0][0]:'';}
+function novoPerfil(info){info=info||{};if(!IDX){toast('Aguarde carregar a base.');return;}
+  const F=Object.keys(IDX.forn).filter(f=>f!=='alcoa').sort((a,b)=>String(IDX.forn[a]).localeCompare(IDX.forn[b]));
+  const T=String(info.txt||'');const c0=((info.cods||[])[0]||'').toUpperCase();
+  const pm=T.match(/peso[^\d]{0,12}(\d+[.,]\d+)/i)||T.match(/(\d+[.,]\d{2,3})\s*kg/i);const p0=pm?pm[1].replace('.',','):'';
+  const f0=c0?fornPrefixo(c0):'';const comPreco=f=>DADOS.forn[f]&&+DADOS.forn[f].natural>0;
+  let o=document.getElementById('altOv');if(!o){o=document.createElement('div');o.id='altOv';document.body.appendChild(o);}
+  o.innerHTML=`<div class="altmd" role="dialog" aria-label="Incluir perfil na base"><b style="font:800 21px var(--f-d)">➕ Incluir perfil na base</b>
+   <p class="sub" style="margin:0 0 6px">O perfil não foi achado na busca por foto. Confira o fornecedor, o código e o peso: ele entra na base (linha <b>Incluídos pela FC</b>), aparece na Pesquisa, no Simular pedido e no link dos clientes.</p>
+   <b style="font-size:14px">Print do perfil</b><div id="altPv"></div>
+   <div class="altcola" id="altCola" tabindex="0" style="padding:8px"><span>Para trocar a imagem: cole outro print (<kbd>Ctrl</kbd>+<kbd>V</kbd>) ou <label class="bt" style="cursor:pointer;padding:3px 9px">📁 escolha o arquivo<input type="file" id="altA" accept="image/*" hidden></label></span></div>
+   <small id="altAm" class="altmsg">${c0||p0?'✓ Lido do print: '+[c0&&'código '+c0,p0&&'peso '+p0].filter(Boolean).join(' · ')+'. Confira antes de salvar.':'Não consegui ler o código e o peso do print. Preencha à mão.'}</small>
+   <label>Fornecedor<select id="altF"><option value="" ${f0?'':'selected'} disabled>— escolha o fornecedor —</option>${F.map(f=>`<option value="${f}" ${f===f0?'selected':''}>${esc(IDX.forn[f])}${comPreco(f)?' · R$ '+n2(+DADOS.forn[f].natural)+'/kg':' · sem preço neste cliente'}</option>`).join('')}</select></label>
+   <label>Código no fornecedor<input id="altC" value="${esc(c0)}" placeholder="Ex.: TBX333"></label>
+   <label>Peso (kg/m)<input id="altP" inputmode="decimal" value="${esc(p0)}" placeholder="Ex.: 0,266"></label>
+   <label>Descrição <small style="font-weight:500;color:#5d6b76">(opcional)</small><input id="nvD" placeholder="Ex.: Perfil T 34,5 mm"></label>
+   <div class="nvcp"><label style="flex-direction:row;align-items:center;gap:6px;font-weight:800"><input type="checkbox" id="nvS" ${SIM.length||ABA==='sim'?'checked':''}> Já incluir na compra (Simular pedido)</label>
+    <div class="nvq"><label>Barras<input id="nvB" inputmode="numeric" value="1"></label><label>Cor<select id="nvCor">${CORES.map(([k,t])=>`<option value="${k}" ${k===COR?'selected':''}>${esc(t)}</option>`).join('')}</select></label><label>Barra (m)<input id="nvM" inputmode="decimal" value="${String(BARRA).replace('.',',')}"></label></div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="bt p" data-nvok>Salvar na base</button><button type="button" class="bt" data-altx>Cancelar</button></div></div>`;
+  o.hidden=false;window.__altAnexo=info.img?{img:info.img}:undefined;if(info.img)altPrev(info.img);
+  const sy=()=>{const on=$('#nvS').checked;$('.nvq').style.display=on?'':'none';$('[data-nvok]').textContent=on?'Salvar na base e incluir na compra':'Salvar na base';};$('#nvS').onchange=sy;sy();
+  setTimeout(()=>{const z=f0?(c0?(p0?$('#nvD'):$('#altP')):$('#altC')):$('#altF');if(z)z.focus();},60);}
+window.novoPerfil=novoPerfil;
+{const st=document.createElement('style');st.textContent='.nvcp{border:1px solid #d6dee4;border-radius:10px;padding:8px 10px;background:#f6f9fa;display:flex;flex-direction:column;gap:6px;margin-top:4px}.nvq{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}.nvq label{display:flex;flex-direction:column;font-size:12.5px}';document.head.appendChild(st);}
+document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-nvok]');if(!t)return;const am=$('#altAm');
+  const f=$('#altF').value,c=$('#altC').value.trim().toUpperCase().replace(/\s+/g,''),p=+String($('#altP').value).replace(',','.'),dsc=$('#nvD').value.trim();
+  const comp=$('#nvS').checked,b=Math.round(+String($('#nvB').value).replace(',','.')||0),cor=$('#nvCor').value,mt=+String($('#nvM').value).replace(',','.')||BARRA;
+  ['#altF','#altC','#altP','#nvB'].forEach(z=>{$(z).style.borderColor='';$(z).style.boxShadow='';});
+  const falta=!f?['#altF','o fornecedor']:!c?['#altC','o código no fornecedor']:!(p>0)?['#altP','o peso (kg/m)']:comp&&!(b>0)?['#nvB','a quantidade de barras']:null;
+  if(falta){const el=$(falta[0]);el.style.borderColor='#dc2626';el.style.boxShadow='0 0 0 3px #fecaca';el.focus();am.style.color='#dc2626';am.textContent='⚠️ Falta preencher '+falta[1]+'.';return;}
+  const ce=codErrado(c,f);if(ce){am.style.color='#dc2626';am.textContent=`⛔ ${c} já é código da ${ce.map(x=>IDX.forn[x]||x).join(' / ')} no banco, não da ${IDX.forn[f]||f}. Troque o fornecedor ou pesquise o código.`;return;}
+  /* já está na base: não duplica, só usa o que existe */
+  const ja=(BY[norm(c)]||[]).map(i=>IDX.g[i]).find(y=>y&&y.m.some(m=>m[0]===f&&norm(m[1])===norm(c)));
+  let g=ja;
+  if(!ja){t.disabled=true;t.textContent='Gravando…';const nv=window.__altAnexo;let url='';
+    try{if(nv&&nv.img&&/^data:/.test(nv.img)){const bl=await (await fetch(nv.img)).blob();const path='equiv-novo/'+f+'-'+norm(c)+'-'+Date.now()+'.jpg';const r=await sb.storage.from('fc-anexos').upload(path,bl,{contentType:'image/jpeg',upsert:false});if(!r.error)url=sb.storage.from('fc-anexos').getPublicUrl(path).data.publicUrl;}}catch(_){}
+    const ed={l:NOVOL,f,c,a:c,p,n:'alta',t:'padrao',novo:1,gn:dsc||'Perfil incluído pela FC',o:'Perfil novo incluído pela FC (busca por foto · Onde comprar).',pg:'—',img:url,em:new Date().toLocaleDateString('pt-BR')};
+    const {error}=await sb.from('trein_eventos').insert({tipo:'equiv_edit',detalhe:ed});
+    if(error){t.disabled=false;t.textContent=comp?'Salvar na base e incluir na compra':'Salvar na base';am.style.color='#dc2626';am.textContent='Não gravou: '+error.message;return;}
+    g=IDX.g.find(y=>y.l===NOVOL&&y.k===c);if(!g){g={l:NOVOL,k:c,n:ed.gn,m:[]};IDX.g.push(g);}
+    g.m=g.m.filter(m=>!(m[0]===f&&norm(m[1])===norm(c)));g.m.push([f,c,p,'alta',url||(nv&&nv.img)||'','—',1]);rebY();SUG=null;registrar('perfil_novo',{forn:f,cod:c});}
+  $('#altOv').hidden=true;window.__altAnexo=undefined;
+  if(comp){simAdd(c,b,g.l+'|'+g.k,cor,mt);ABA='sim';VSIM=null;tela();setTimeout(()=>{const i=SIM.findIndex(x=>norm(x.q)===norm(c)&&sCor(x)===cor);const r=document.getElementById('simrow-'+i);if(r){r.scrollIntoView({behavior:'smooth',block:'center'});r.style.transition='background 1.5s';r.style.background='#ede7ff';setTimeout(()=>r.style.background='',2500);}},80);}
+  else{ABA='busca';Q=c;SEL=g;history.replaceState(null,'','#'+encodeURIComponent(Q));tela();}
+  const semP=!(DADOS.forn[f]&&+DADOS.forn[f].natural>0);
+  toast((ja?'✔ '+c+' já estava na base':'✔ '+(IDX.forn[f]||f)+' '+c+' incluído na base')+(comp?' e lançado no Simular pedido':'')+'.'+(semP?' Atenção: a '+(IDX.forn[f]||f)+' está sem preço neste cliente (aba Preços).':''));});
 const altAberto=()=>{const o=$('#altOv');return o&&!o.hidden;};
 document.addEventListener('paste',e=>{if(!altAberto())return;const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file'&&/^image\/|pdf$/.test(x.type));if(!it)return;e.preventDefault();const f=it.getAsFile();if(f)altArq(f.name&&f.name!=='image.png'?f:new File([f],'print.png',{type:f.type}));});
 document.addEventListener('dragover',e=>{if(altAberto()&&e.target.closest&&e.target.closest('#altCola')){e.preventDefault();e.target.closest('#altCola').classList.add('on');}});
@@ -1029,7 +1081,7 @@ async function iniciar(){
   else gateUI(async()=>{try{const r=await sb.rpc('trein_is_admin');ADM=!!r.data;}catch(_){}
     if(!ADM){$('#app').innerHTML='<p class="vazio">Esta área é da FC Consultoria. O cliente entra pelo link do portal.</p>';return;}
     marca('uso interno');const a=document.createElement('a');a.className='vt';a.href='/treinamento/painel.html';a.textContent='← Painel matriz';if(window.top===window.self)$('header.top .w').appendChild(a);
-    if(window.FCFoto)FCFoto.ligar({idx:'foto-ext.json',tem:c=>!!BY[norm(c)],ir:c=>{$('#q').value=c;$('#fb').requestSubmit();},forn:f=>IDX&&IDX.forn[f]});iniciar();});})();
+    if(window.FCFoto)FCFoto.ligar({idx:'foto-ext.json',tem:c=>!!BY[norm(c)],ir:c=>{$('#q').value=c;$('#fb').requestSubmit();},forn:f=>IDX&&IDX.forn[f],novo:info=>novoPerfil(info)});iniciar();});})();
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('#libSalva');if(!b)return;const L=[...document.querySelectorAll('[data-lib]:checked')].map(x=>x.dataset.lib);const m=document.getElementById('libMsg');
   if(!L.length){m.textContent='Marque pelo menos um fornecedor.';return;}b.disabled=true;m.textContent='Salvando…';
   const r=await sb.rpc('compra_forn_lib',{p_emp:EMP,p_lista:L.length===FC_.length?[]:L});b.disabled=false;
