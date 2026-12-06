@@ -15,7 +15,7 @@ const quem=()=>{try{return (typeof PESSOA!=='undefined'&&PESSOA)?PESSOA.nome:'FC
 const reg=a=>{try{if(tok())sb.rpc('emp_registrar',{p_token:tok(),p_area:'simulador',p_acao:a}).then(()=>{},()=>{});}catch(_){}};
 
 let C=null,IT=[],Demp=null,carregando=false,erro='',msg='',REQ=0;/* 16/11/2026: dados presos à empresa (Demp); resposta de outra empresa é descartada */
-const S={v:'d',q:'',st:'',al:false,guard:false,verOrig:false};
+const S={v:'sg',q:'',st:'',al:false,guard:false,verOrig:false,ln:'',sf:false,sc:false};
 let LS=null,lsErro=false,tLs=null;
 const FILA=new Map();let tSalva=null,salvando=false;
 
@@ -62,11 +62,12 @@ function status(t,ruim){const s=document.getElementById('scSt');if(s){s.textCont
 /* ---------- tela ---------- */
 const COR={COMPRAR:'p-bad',PEDIR:'p-bad','SÓ TRANSFERIR':'p-warn',OK:'p-ok',EXCESSO:'p-acc','EXCESSO NO GRUPO':'p-acc','SEM MOVIMENTO':'p-mut','SEM CONSUMO':'p-mut','—':'p-mut'};
 const pill=s=>`<span class="pill ${COR[s]||'p-mut'}" style="white-space:nowrap">${h(s)}</span>`;
-const VIS=[['d','🏬 Distribuidora'],['f','🏭 Fábrica'],['g','🔗 Grupo'],['lc','🛒 Lista de compra'],['lt','🚚 Lista de transferência']];
+const VIS=[['sg','🟢 Sugestão de compra'],['d','🏬 Distribuidora'],['f','🏭 Fábrica'],['g','🔗 Grupo'],['lc','🛒 Lista de compra'],['lt','🚚 Lista de transferência']];
 function lista(){const q=S.q.trim().toLowerCase();
   return IT.map(i=>({i,r:calc(i)})).filter(({i,r})=>{
     if(q&&!((i.cod||'')+' '+(i.material||'')).toLowerCase().includes(q))return false;
     if(S.al&&!r.al.length)return false;
+    if(S.v==='sg'){if(S.ln&&(i.linha||'Outros')!==S.ln)return false;if(S.sf&&!(+i.sug_f>0))return false;if(S.sc&&!(+i.comp_m>0))return false;return true;}
     if(S.v==='lc')return r.comp>0;if(S.v==='lt')return r.ped>0;
     if(S.st){const st=S.v==='d'?r.stD:S.v==='f'?r.stF:r.stG;if(st!==S.st)return false;}
     return true;});}
@@ -95,14 +96,15 @@ function barra(){const sts=S.v==='d'?['COMPRAR','OK','EXCESSO','SEM MOVIMENTO']:
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
    <input class="inpx" id="scQ" type="search" placeholder="Código ou descrição" value="${h(S.q)}" style="flex:1;min-width:170px;margin:0">
    ${sts.length?`<select class="inpx" id="scS" style="width:auto;margin:0"><option value="">Todos os status</option>${sts.map(s=>`<option ${s===S.st?'selected':''}>${h(s)}</option>`).join('')}</select>`:''}
-   <label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" id="scA" ${S.al?'checked':''}> só com alerta</label>
+   ${S.v==='sg'?sgFiltros():`<label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" id="scA" ${S.al?'checked':''}> só com alerta</label>`}
    <button class="btn" type="button" id="scNovo">＋ Item novo</button>
-   <button class="btn" type="button" id="scImp">📥 Importar relatório</button>
+   <button class="btn" type="button" id="scImp">📥 Anexar estoque</button>
+   ${S.v==='sg'?`<button class="btn" type="button" id="sgImp" style="background:var(--ok-soft);border-color:var(--ok);color:var(--ok)">📎 Anexar sugestão de compra</button><button class="btn" type="button" id="sgPdf">📄 PDF</button>`:''}
    <button class="btn" type="button" id="scX">⬇ Excel</button>
    <span class="nota" id="scSt"></span></div>`;}
 const inp=(i,k,w)=>`<input data-ci="${h(i.cod)}" data-k="${k}" inputmode="decimal" value="${h(vIn(i[k]))}" style="width:${w||62}px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:#fff8e1;color:#222;font:13px var(--f-m,inherit);text-align:right">`;
 const td=(v,b,extra)=>`<td style="text-align:right;${b?'font-weight:800;':''}${extra||''}">${v}</td>`;
-function tabela(L){if(S.v==='lc'||S.v==='lt')return listaHtml(L);
+function tabela(L){if(S.v==='sg')return sgHtml(L);if(S.v==='lc'||S.v==='lt')return listaHtml(L);
   if(!L.length)return `<p class="nota">${S.v==='lc'?'Nada para comprar com os dados atuais.':S.v==='lt'?'Nada para transferir com os dados atuais.':'Nenhum item com esses filtros.'}</p>`;
   const cod=i=>`<td class="mono" style="white-space:nowrap">${h(i.cod)}${i.novo?' <span class="pill p-ok" title="Item incluído na plataforma">novo</span>':''}</td><td style="min-width:220px">${h(i.material)}</td>`;
   const al=r=>`<td>${r.al.map(a=>`<span class="pill ${/negativo|Verificar/.test(a)?'p-bad':'p-warn'}" style="white-space:nowrap;margin:1px">${h(a)}</span>`).join('')}</td>`;
@@ -125,7 +127,7 @@ function tabela(L){if(S.v==='lc'||S.v==='lt')return listaHtml(L);
    <p class="nota" style="margin-top:6px">${L.length} itens. Amarelo = você preenche (salva sozinho). Cobertura em branco usa o padrão dos parâmetros.</p>`;}
 function corpo(){if(Demp!==emp()||(carregando&&!C))return '<p class="nota">Carregando o simulador…</p>';
   if(erro)return `<p class="nota" style="color:var(--bad)">${h(erro)}</p>`;if(!C)return '';
-  return params()+kpis()+barra()+`<div id="scTab">${tabela(lista())}</div>
+  return (S.v==='sg'?sgTopo():params()+kpis())+barra()+`<div id="scTab">${tabela(lista())}</div>
    <details class="box" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">ℹ Como o cálculo funciona</summary><div class="nota" style="line-height:1.6;margin-top:8px">
    <b>Fábrica (atende obra):</b> consumo mensal = consumo do período ÷ (dias ÷ 30). Estoque ideal = consumo mensal × cobertura. <b>Pedido à distribuidora</b> = ideal − estoque da fábrica + ajuste (barra inteira, nunca negativo).<br>
    <b>Distribuidora (revenda + abastece a fábrica):</b> revenda = saídas − transferências para a fábrica. Demanda mensal = revenda mensal + consumo mensal da fábrica. <b>Compra ao fornecedor</b> = demanda × cobertura + pedido da fábrica − estoque + ajuste.<br>
@@ -224,8 +226,158 @@ async function exportarLista(a){try{await lib();}catch(_){alert('Não foi possí
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=cols.map(c=>({wch:c[0]==='material'?46:c[0]==='obs'?30:14}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,nm.slice(0,30));
   XLSX.writeFile(wb,nm.replace(/ /g,'_')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');reg('baixou Excel da '+nm.toLowerCase());}
 
+
+/* ---------- 🟢 Sugestão de compra (06/12/2026) ----------
+   Todos os perfis com estoque (Distribuidora + Fábrica), desenho 2D do Catálogo em 3D, a sugestão anexada
+   (do fornecedor ou do setor) em VERDE e a quantidade de compra digitada em LARANJA. Grava em simc_itens (sug_f, comp_m). */
+const LGM={'ALG-3006':'LG-006','ALG-3007':'LG-007','ALG-3016':'LG-016','ALG-3028':'LG-028','ALG-3043':'LG-043','ALG-3048':'LG-048','ALG-3050':'LG-050','ALG-3051':'LG-051','ALG-3056':'LG-056','ALG-3058':'LG-058','ALG-3064':'LG-064','ALG-3158':'LG-158','ALG-3304':'LG-045','ALG-3328':'LG-059','ALG-3343':'LG-062','ALG-3364':'LG-066','ALG-4002':'LG-002','ALG-710':'LG-019','CX-504':'BG-057','CX-506':'LG-047','SI-313':'LG-052','CX-309':'SU-200'};
+const LINHAS=['Suprema','Gold','Shadow','Linha VG','Arremates/Contramarcos','Tubos','Lambris','Outros','Tec Vidro'];
+function refs(i){const m=String(i.material||'').toUpperCase().replace(/ALG-\s+/,'ALG-'),o=[];
+  const t0=(m.match(/^[A-Z]{1,4}-?\d{2,5}/)||[''])[0];if(LGM[t0])o.push(LGM[t0]);
+  const su=m.match(/\bSU[- ]?(\d{3})\b/);if(su)o.push('SU-'+su[1]);
+  (m.match(/\b(ALG-\d{3,5}|CX-\d{3,4}|VG-\d{3,5}|LG-\d{3}|BG-\d{3}|SI-\d{3}|US-\d{3}|VZ-\d{3})\b/g)||[]).forEach(x=>o.push(LGM[x]||x));
+  return [...new Set(o)];}
+const desenho=i=>{const r=refs(i);return r.length?`<img src="/perfis/med/${h(r[0])}.webp" data-alt="${h(r.slice(1).join('|'))}" alt="${h(r[0])}" loading="lazy" data-sgz="1" style="width:120px;height:96px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;cursor:zoom-in" onerror="const a=(this.dataset.alt||'').split('|').filter(Boolean);if(a.length){this.dataset.alt=a.slice(1).join('|');this.src='/perfis/med/'+a[0]+'.webp';}else{this.replaceWith(Object.assign(document.createElement('span'),{className:'nota',textContent:'sem desenho'}));}">`:'<span class="nota">sem desenho</span>';};
+const brKg=(b,i)=>i.kgm&&b!=null&&b!==''?b*(+(C&&C.barra)||6)*i.kgm:null;
+function regraFC(i){if(!i.kgm)return null;const bar=+(C&&C.barra)||6,kg=Math.max(0,+i.est_d||0)*bar*i.kgm;if(kg>=150)return 0;return Math.min(up(150/(bar*i.kgm)),up(60/(bar*i.kgm)));}
+function sgTopo(){const c=C||{},it=IT,sug=it.filter(i=>+i.sug_f>0),cp=it.filter(i=>+i.comp_m>0),sb=sug.reduce((a,i)=>a+(+i.sug_f),0),cb=cp.reduce((a,i)=>a+(+i.comp_m),0),ck=cp.reduce((a,i)=>a+(brKg(+i.comp_m,i)||0),0);
+  const box=(t,v,sub,bg)=>`<div class="box" style="margin:0;${bg?'background:'+bg:''}"><div class="nota">${t}</div><b style="font-size:20px">${v}</b>${sub?`<div class="nota">${sub}</div>`:''}</div>`;
+  const dt=x=>x?String(x).slice(0,10).split('-').reverse().join('/'):'—';
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">
+   ${box('📦 Perfis',n(it.length),'Estoque de '+dt(c.base_em))}
+   ${box('🟢 Na sugestão anexada',n(sug.length)+' itens',n(sb)+' barras'+(c.sug_nome?' · '+h(c.sug_nome):''),'var(--ok-soft)')}
+   ${box('🟠 Comprar',n(cp.length)+' itens',n(cb)+' barras · '+n(ck,1)+' kg','var(--warn-soft)')}</div>
+   <p class="nota" style="margin:0 0 10px">🟢 Verde = veio na sugestão anexada · 🟠 Laranja = você colocou quantidade de compra. <b>Regra FC:</b> perfil com menos de 150 kg na Distribuidora → ~60 kg por perfil e cor, em barras inteiras.${c.sug_em?' Sugestão anexada em '+h(dtl(c.sug_em))+(c.sug_por?' por '+h(c.sug_por):'')+'.':''}</p>`;}
+function sgFiltros(){const ls=[...new Set(IT.map(i=>i.linha||'Outros'))].sort((a,b)=>(LINHAS.indexOf(a)+99)%108-(LINHAS.indexOf(b)+99)%108);
+  return `<select class="inpx" id="sgLn" style="width:auto;margin:0"><option value="">Todas as linhas</option>${ls.map(l=>`<option ${l===S.ln?'selected':''}>${h(l)}</option>`).join('')}</select>
+   <label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" data-sgt="sf" ${S.sf?'checked':''}> só sugestão</label>
+   <label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" data-sgt="sc" ${S.sc?'checked':''}> só com compra</label>
+   <button class="btn" type="button" data-sgx="sug" title="Tira a marcação verde de todos os itens">🧹 Limpar sugestão</button>
+   <button class="btn" type="button" data-sgx="comp" title="Zera as quantidades de compra">↺ Zerar compra</button>`;}
+const ordLn=l=>{const k=LINHAS.indexOf(l||'Outros');return k<0?7:k;};
+function sgRows(L){return L.slice().sort((a,b)=>ordLn(a.i.linha)-ordLn(b.i.linha)||String(a.i.material).localeCompare(String(b.i.material),'pt-BR'));}
+function sgHtml(L){if(!L.length)return '<p class="nota">Nenhum perfil com esses filtros.</p>';
+  const R=sgRows(L),cnt={};R.forEach(({i})=>{const l=i.linha||'Outros';cnt[l]=(cnt[l]||0)+1;});let last=null;
+  const th=['Desenho 2D','Código','Material','kg/m','Distribuidora','Fábrica','Sugestão anexada','Regra FC','Comprar (barras)','kg'];
+  const rows=R.map(({i})=>{const l=i.linha||'Outros',g=l!==last?`<tr><td colspan="10" style="background:var(--accent);color:#fff;font-weight:700;padding:7px 10px">${h(l)} <span style="font-weight:400;opacity:.85">· ${cnt[l]} perfis</span></td></tr>`:'';last=l;
+    const cm=+i.comp_m>0,sf=+i.sug_f>0,fc=regraFC(i),bar=+(C&&C.barra)||6,ek=i.kgm?n(Math.max(0,+i.est_d||0)*bar*i.kgm,1)+' kg':'';
+    const bg=cm?'background:var(--warn-soft)':sf?'background:var(--ok-soft)':'';
+    return g+`<tr data-sgrow="${h(i.cod)}" style="border-top:1px solid var(--line);${bg}">
+     <td style="padding:5px 6px">${desenho(i)}</td>
+     <td class="mono" style="white-space:nowrap">${h(i.cod)}${i.novo?' <span class="pill p-ok">novo</span>':''}</td>
+     <td style="min-width:220px">${h(i.material)}</td>
+     <td style="text-align:right">${i.kgm!=null?n(i.kgm,3):'—'}</td>
+     <td style="text-align:right;white-space:nowrap"><b>${n(i.est_d)||0} br</b><div class="nota">${ek}</div></td>
+     <td style="text-align:right">${i.est_f!=null?n(i.est_f)+' br':'—'}</td>
+     <td style="text-align:right;white-space:nowrap">${sf?`<b style="color:var(--ok)">${n(i.sug_f)} br</b>${i.kgm?`<div class="nota">${n(brKg(+i.sug_f,i),1)} kg</div>`:''}<button class="mini" type="button" data-sguse="${h(i.cod)}" data-q="${+i.sug_f}">usar</button>`:''}</td>
+     <td style="text-align:right;white-space:nowrap">${fc==null?'<span class="nota">sem peso</span>':fc?`${n(fc)} br <button class="mini" type="button" data-sguse="${h(i.cod)}" data-q="${fc}">usar</button>`:'<span class="nota">acima de 150 kg</span>'}</td>
+     <td><input data-sgq="${h(i.cod)}" inputmode="numeric" value="${cm?h(i.comp_m):''}" placeholder="—" style="width:76px;padding:5px 7px;border:1.5px solid ${cm?'var(--warn)':'var(--line)'};border-radius:7px;background:var(--surface);color:var(--fg);font:600 14px var(--f-b);text-align:right"></td>
+     <td style="text-align:right" data-sgkg="${h(i.cod)}">${cm&&i.kgm?n(brKg(+i.comp_m,i),1):''}</td></tr>`;});
+  return `<div style="overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:10px"><table style="width:100%;border-collapse:collapse;font-size:13px">
+   <thead><tr>${th.map(t=>`<th style="position:sticky;top:0;background:var(--surface-2);text-align:left;padding:7px 6px;font-size:12px;border-bottom:1px solid var(--line);z-index:1">${h(t)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
+   <p class="nota" style="margin-top:6px">${L.length} perfis. Digite as barras em "Comprar" (salva sozinho). Clique no desenho para ampliar.</p>`;}
+function sgSetQ(cod,v){const i=IT.find(z=>z.cod===cod);if(!i)return;i.comp_m=v;agenda(cod,{comp_m:v});
+  const tr=document.querySelector(`[data-sgrow="${CSS.escape(cod)}"]`);
+  if(tr){tr.style.background=v>0?'var(--warn-soft)':+i.sug_f>0?'var(--ok-soft)':'';const q=tr.querySelector('[data-sgq]');if(q){q.value=v>0?v:'';q.style.borderColor=v>0?'var(--warn)':'var(--line)';}
+    const k=tr.querySelector('[data-sgkg]');if(k)k.textContent=v>0&&i.kgm?n(brKg(v,i),1):'';}
+  const tp=document.querySelector('#scBox>div');if(tp&&S.v==='sg'){const d=document.createElement('div');d.innerHTML=sgTopo();tp.replaceWith(d.firstElementChild);}
+  if(S.sc&&!(v>0))pintaTab();}
+function wireSg(b){if(S.v!=='sg')return;
+  b.querySelectorAll('[data-sgq]').forEach(x=>{x.onchange=()=>{const v=x.value.trim();if(!v){sgSetQ(x.dataset.sgq,null);return;}const q=numIn(v);
+      if(q==null||q<0||q%1){x.style.borderColor='var(--bad)';status('Digite um número inteiro de barras.',true);return;}sgSetQ(x.dataset.sgq,q||null);reg('quantidade de compra '+x.dataset.sgq);};
+    x.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();x.blur();}};});
+  b.querySelectorAll('[data-sguse]').forEach(x=>x.onclick=()=>sgSetQ(x.dataset.sguse,+x.dataset.q));
+  b.querySelectorAll('[data-sgz]').forEach(x=>x.onclick=()=>{const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(10,20,26,.8);display:grid;place-items:center;cursor:zoom-out;padding:16px';
+    w.innerHTML=`<img src="${x.src}" style="max-width:min(92vw,720px);max-height:86vh;background:#fff;border-radius:10px;padding:10px">`;w.onclick=()=>w.remove();document.body.appendChild(w);});}
+async function sgLimpar(k){const t=k==='sug'?'Tirar a sugestão anexada (verde) de todos os itens?':'Zerar todas as quantidades de compra (laranja)?';if(!confirm(t))return;
+  const cfg=k==='sug'?{limpar_sug:true,sug_nome:''}:{limpar_comp:true};const r=await sb.rpc('simc_salvar',{p_token:tok(),p_emp:tok()?null:Demp,p_cfg:cfg,p_itens:null});
+  if(r.error){alert('Não foi possível agora.');return;}reg(k==='sug'?'limpou a sugestão anexada':'zerou a compra');await carregar();}
+
+/* --- anexar sugestão: texto colado (como chega no WhatsApp) ou planilha --- */
+const CORW=[[/\b(BRANCO|BRABCO|BRANCA|BCO|BC)\b/,['BC','BCO','BRANCO']],[/\b(PRETO|PRET0|PRETA|PRT|PT)\b/,['PT','PRT','PRETO','PT-F','PTF']],[/\b(BRONZE|BRZ|BZ)\b/,['BRZ','BZ','BRONZE']],[/\b(NATURAL|NT|NF)\b/,['NT','NATURAL','NF']]];
+const normP=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function sgParse(txt){const out=[];
+  String(txt||'').split(/\r?\n/).forEach(l0=>{const l=l0.replace(/\t/g,' ').trim();if(!l)return;
+    let q=null,m=l.match(/=\s*(\d+)/);if(m)q=+m[1];else{const t=l.match(/(\d+)\s*(br|barras?)?\s*$/i);if(t)q=+t[1];}
+    if(!q)return;const rest=m?l.slice(0,l.indexOf('=')):l.replace(/(\d+)\s*(br|barras?)?\s*$/i,'');
+    const U=rest.toUpperCase(),cod=(U.match(/^\s*(\d{4,9})\b/)||[])[1],perf=(U.match(/\b([A-Z]{1,4}\s?-?\s?\d{2,5})\b/)||[])[1];
+    let corK=null;for(const [re,ks] of CORW)if(re.test(U)){corK=ks;break;}
+    let it=cod?IT.find(i=>i.cod===cod):null,como=it?'código':'';
+    if(!it&&perf){const P=normP(perf);const cand=IT.filter(i=>normP((String(i.material).toUpperCase().replace(/ALG-\s+/,'ALG-').match(/^[A-Z]{1,4}-?\d{2,5}/)||[''])[0])===P);
+      const c2=corK?cand.filter(i=>{const W=String(i.material).toUpperCase().split(/[\s\-–()]+/);return corK.some(k=>W.includes(k));}):cand;
+      if(c2.length===1||(c2.length&&!corK)){it=c2[0];como=cod?'perfil e cor (código '+cod+' não existe)':'perfil e cor';}}
+    out.push({linha:l,q,it,como,perf:perf?perf.replace(/\s/g,''):'',cor:corK?corK[0]:''});});
+  return out;}
+function sgImportar(){const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(10,20,26,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  w.innerHTML=`<div class="box" style="max-width:720px;width:100%;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px">
+   <b style="font-size:16px">📎 Anexar sugestão de compra</b>
+   <p class="nota" style="margin:0">Cole a sugestão como ela chegou (uma linha por item, com a quantidade em barras: <span class="mono">31980 - U-1230 PRETO = 100</span>) ou anexe uma planilha. Os itens encontrados ficam em <b style="color:var(--ok)">verde</b>. A sugestão anterior é substituída.</p>
+   <label class="nota" style="color:var(--fg);font-weight:600">Nome da sugestão<input class="inpx" id="sgNome" value="Sugestão do fornecedor ${new Date().toLocaleDateString('pt-BR')}" style="margin-top:4px"></label>
+   <textarea class="inpx" id="sgTxt" rows="8" placeholder="Cole aqui a lista" style="font:13px var(--f-m,monospace);margin:0"></textarea>
+   <label class="btn" style="text-align:center;cursor:pointer">📄 ou anexar planilha (.xlsx)<input type="file" hidden accept=".xlsx,.xls,.csv" id="sgArq"></label>
+   <button class="btn" type="button" id="sgVer">Conferir</button><div id="sgPrev"></div>
+   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" data-x="1">Fechar</button><button class="btn" type="button" id="sgOk" disabled style="background:var(--ok);color:#fff;border-color:var(--ok)">Anexar sugestão</button></div></div>`;
+  document.body.appendChild(w);w.onclick=ev=>{if(ev.target===w||ev.target.dataset.x)w.remove();};
+  const eImp=Demp;let P=[];
+  const ver=()=>{P=sgParse(w.querySelector('#sgTxt').value);const ok=P.filter(x=>x.it),no=P.filter(x=>!x.it);
+    w.querySelector('#sgPrev').innerHTML=P.length?`<p class="nota" style="margin:0 0 6px"><b>${ok.length}</b> encontrados · <b>${no.length}</b> não estão no cadastro · ${n(P.reduce((a,x)=>a+x.q,0))} barras</p>
+     <div style="overflow:auto;max-height:38vh;border:1px solid var(--line);border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:12.5px">${P.map(x=>`<tr style="border-top:1px solid var(--line);background:${x.it?'var(--ok-soft)':'var(--warn-soft)'}"><td style="padding:4px 6px">${h(x.linha)}</td><td style="text-align:right;padding:4px 6px"><b>${n(x.q)}</b></td><td style="padding:4px 6px">${x.it?h(x.it.cod+' · '+x.it.material)+`<div class="nota">achado pelo ${h(x.como)}</div>`:'<b>não encontrado</b>'}</td></tr>`).join('')}</table></div>
+     ${no.length?`<label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg);margin-top:6px"><input type="checkbox" id="sgNovos" checked> incluir os ${no.length} itens não encontrados como itens novos</label>`:''}`:'<p class="nota">Nenhuma linha com quantidade encontrada.</p>';
+    w.querySelector('#sgOk').disabled=!P.length;};
+  w.querySelector('#sgVer').onclick=ver;
+  w.querySelector('#sgArq').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{await lib();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+      const nh=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();const hi=A.findIndex(r=>r.some(c=>/^(qtd|quant|barras|sugest)/.test(nh(c))));
+      const qi=hi>=0?A[hi].findIndex(c=>/^(qtd|quant|barras|sugest)/.test(nh(c))):-1;
+      w.querySelector('#sgTxt').value=A.slice(hi+1).filter(r=>r.some(c=>String(c).trim())).map(r=>qi>=0?r.filter((_,k)=>k!==qi).join(' ')+' = '+r[qi]:r.join(' ')).join('\n');ver();}
+    catch(e){alert('Não consegui ler a planilha.');}};
+  w.querySelector('#sgOk').onclick=async()=>{if(eImp!==Demp){alert('Você trocou de cliente. Feche e abra de novo.');return;}const bt=w.querySelector('#sgOk');bt.disabled=true;bt.textContent='Gravando…';
+    try{const novos=!!(w.querySelector('#sgNovos')||{}).checked,tot={};
+      P.forEach(x=>{let cod=x.it?x.it.cod:(novos?(x.perf||x.linha.slice(0,20)).toUpperCase()+(x.cor?' '+x.cor:''):null);if(!cod)return;
+        const t=tot[cod]||(tot[cod]={cod,sug_f:0});t.sug_f+=x.q;if(!x.it){t.material=x.linha+' (fora do cadastro)';t.novo=true;}});
+      let r=await sb.rpc('simc_salvar',{p_token:tok(),p_emp:tok()?null:eImp,p_cfg:{limpar_sug:true,sug_nome:w.querySelector('#sgNome').value.trim()||'Sugestão de compra'},p_itens:null});if(r.error)throw r.error;
+      r=await sb.rpc('simc_salvar',{p_token:tok(),p_emp:tok()?null:eImp,p_cfg:null,p_itens:Object.values(tot)});if(r.error)throw r.error;
+      reg('anexou sugestão de compra ('+Object.keys(tot).length+' itens)');w.remove();S.sf=true;await carregar();status('✓ Sugestão anexada: '+Object.keys(tot).length+' itens em verde.');}
+    catch(e){bt.disabled=false;bt.textContent='Anexar sugestão';alert('Não foi possível gravar: '+(e&&e.message||'tente de novo'));}};}
+
+/* --- Excel e PDF da sugestão --- */
+async function sgExcel(){const L=sgRows(lista());if(!L.length)return;try{await lib();}catch(_){alert('Não foi possível gerar o Excel agora.');return;}
+  const nomeEmp=(typeof E!=='undefined'&&E[emp()]&&E[emp()].nome)||'',bar=+(C&&C.barra)||6;
+  const cab=['Linha','Código','Material','kg/m','Estoque distrib. (barras)','Estoque distrib. (kg)','Estoque fábrica (barras)','Sugestão anexada (barras)','Regra FC (barras)','Comprar (barras)','Comprar (kg)'];
+  const lin=L.map(({i})=>{const fc=regraFC(i);return [i.linha||'Outros',i.cod,i.material,i.kgm,i.est_d,i.kgm?+((+i.est_d||0)*bar*i.kgm).toFixed(1):null,i.est_f,+i.sug_f||null,fc,+i.comp_m||null,+i.comp_m&&i.kgm?+brKg(+i.comp_m,i).toFixed(1):null];});
+  const ws=XLSX.utils.aoa_to_sheet([['Sugestão de compra de perfis · '+nomeEmp],['Gerado em '+new Date().toLocaleString('pt-BR')+(C.sug_nome?' · '+C.sug_nome:'')],[],cab,...lin]);ws['!cols']=cab.map((c,k)=>({wch:k===2?46:Math.max(10,c.length+2)}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sugestão de compra');XLSX.writeFile(wb,'Sugestao_de_compra_'+new Date().toISOString().slice(0,10)+'.xlsx');reg('baixou Excel da sugestão de compra');}
+function jspdf(){return window.jspdf?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+async function imgData(refsL){for(const r of refsL){try{const res=await fetch('/perfis/med/'+r+'.webp');if(!res.ok)continue;const bm=await createImageBitmap(await res.blob());
+      const k=Math.min(1,360/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);return {d:c.toDataURL('image/jpeg',.82),w:c.width,h:c.height};}catch(_){}}return null;}
+async function sgPdf(){const L=sgRows(lista());if(!L.length){alert('Nenhum perfil com esses filtros.');return;}
+  if(L.length>150&&!confirm(L.length+' perfis no PDF. Para mandar só o pedido, marque "só com compra" antes. Gerar assim mesmo?'))return;
+  status('Gerando o PDF…');try{await jspdf();}catch(_){alert('Não foi possível gerar o PDF agora.');return;}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),W=297,H=210,M=10,bar=+(C&&C.barra)||6;
+  const cols=[30,22,92,15,26,20,26,22,24],X=[M];cols.forEach((c,k)=>X.push(X[k]+c));
+  const hdr=['Desenho 2D','Código','Material','kg/m','Distribuidora','Fábrica','Sugestão','Comprar','kg'];const nomeEmp=(typeof E!=='undefined'&&E[emp()]&&E[emp()].nome)||'';
+  let y=0,pg=1;const foot=()=>{doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(120);doc.text('FC Consultoria em Esquadria · Simulador de Compras',M,H-6);doc.text('Página '+pg,W-M,H-6,{align:'right'});};
+  const head=()=>{doc.setFillColor(13,92,143);doc.rect(M,y,W-2*M,8,'F');doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(255);hdr.forEach((t,k)=>doc.text(t,X[k]+2,y+5.3));y+=8;};
+  const cp=L.filter(({i})=>+i.comp_m>0),tb=cp.reduce((a,{i})=>a+(+i.comp_m),0),tk=cp.reduce((a,{i})=>a+(brKg(+i.comp_m,i)||0),0);
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(13,92,143);doc.text('Sugestão de compra de perfis'+(nomeEmp?' — '+nomeEmp:''),M,16);
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(70);doc.text(doc.splitTextToSize(`Estoque de ${C.base_em?String(C.base_em).split('-').reverse().join('/'):'—'}, barras de ${bar} m. ${L.length} perfis · ${cp.length} com compra: ${n(tb)} barras, ${n(tk,1)} kg. Verde: veio na sugestão anexada${C.sug_nome?' ('+C.sug_nome+')':''}. Laranja: quantidade de compra.`,W-2*M),M,22);
+  y=30;head();
+  for(let k=0;k<L.length;k++){const i=L[k].i,ds=doc.splitTextToSize(String(i.material||''),cols[2]-4),img=await imgData(refs(i)),rh=Math.max(img?22:10,ds.length*3.3+4),l=i.linha||'Outros';
+    if(l!==(k?(L[k-1].i.linha||'Outros'):null)){if(y+7+rh>H-12){foot();doc.addPage();pg++;y=12;head();}doc.setFillColor(227,238,246);doc.rect(M,y,W-2*M,7,'F');doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(13,92,143);doc.text(l,M+2,y+4.8);y+=7;}
+    if(y+rh>H-12){foot();doc.addPage();pg++;y=12;head();}
+    if(+i.comp_m>0){doc.setFillColor(253,240,220);doc.rect(M,y,W-2*M,rh,'F');}else if(+i.sug_f>0){doc.setFillColor(226,243,232);doc.rect(M,y,W-2*M,rh,'F');}
+    doc.setDrawColor(210,218,224);doc.setLineWidth(.2);doc.line(M,y+rh,W-M,y+rh);
+    if(img){const s=Math.min((cols[0]-2)/img.w,(rh-2)/img.h);try{doc.addImage(img.d,'JPEG',X[0]+1+(cols[0]-2-img.w*s)/2,y+1+(rh-2-img.h*s)/2,img.w*s,img.h*s);}catch(_){}}
+    const mid=nl=>y+(rh-nl*3.3)/2+2.6;doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(20);
+    doc.text(String(i.cod),X[1]+2,mid(1));doc.text(ds,X[2]+2,mid(ds.length));doc.text(i.kgm!=null?n(i.kgm,3):'—',X[4]-2,mid(1),{align:'right'});
+    doc.text((n(i.est_d)||'0')+' br',X[5]-2,mid(i.kgm?2:1),{align:'right'});if(i.kgm){doc.setFontSize(6.5);doc.setTextColor(110);doc.text(n((+i.est_d||0)*bar*i.kgm,1)+' kg',X[5]-2,mid(2)+3.3,{align:'right'});doc.setFontSize(7.5);doc.setTextColor(20);}
+    doc.text(i.est_f!=null?n(i.est_f)+' br':'—',X[6]-2,mid(1),{align:'right'});
+    if(+i.sug_f>0){doc.setFont('helvetica','bold');doc.setTextColor(31,122,69);doc.text(n(i.sug_f)+' br',X[7]-2,mid(1),{align:'right'});}
+    if(+i.comp_m>0){doc.setFont('helvetica','bold');doc.setTextColor(168,93,0);doc.text(n(i.comp_m)+' br',X[8]-2,mid(1),{align:'right'});doc.setFont('helvetica','normal');doc.setTextColor(20);const kk=brKg(+i.comp_m,i);doc.text(kk?n(kk,1):'—',X[9]-2,mid(1),{align:'right'});}
+    doc.setFont('helvetica','normal');y+=rh;}
+  foot();doc.save('Sugestao_de_compra_'+new Date().toISOString().slice(0,10)+'.pdf');reg('baixou PDF da sugestão de compra');status('✓ PDF pronto');}
+
 /* ---------- eventos ---------- */
-function wireTab(){const b=document.getElementById('scBox');if(!b)return;wireLista(b);
+function wireTab(){const b=document.getElementById('scBox');if(!b)return;wireLista(b);wireSg(b);
   b.querySelectorAll('[data-ci]').forEach(x=>{x.onchange=()=>{const i=IT.find(z=>z.cod===x.dataset.ci);if(!i)return;const k=x.dataset.k;
       let v=numIn(x.value);if(x.value.trim()&&v==null){x.style.borderColor='var(--bad)';return;}x.style.borderColor='';
       if(x.dataset.dias&&v!=null)v=Math.round(v/30*1000)/1000;i[k]=v;if(k==='kgm')i.kgm_fonte=v==null?null:'informado por '+quem();
@@ -250,6 +402,10 @@ function wire(interno){const b=document.getElementById('scBox');if(!b)return;
   const a=b.querySelector('#scA');if(a)a.onchange=()=>{S.al=a.checked;pintaTab();};
   const nv=b.querySelector('#scNovo');if(nv)nv.onclick=novoItem;
   const im=b.querySelector('#scImp');if(im)im.onclick=importar;
+  const si=b.querySelector('#sgImp');if(si)si.onclick=sgImportar;const sp=b.querySelector('#sgPdf');if(sp)sp.onclick=sgPdf;
+  const sl=b.querySelector('#sgLn');if(sl)sl.onchange=()=>{S.ln=sl.value;pintaTab();};
+  b.querySelectorAll('[data-sgt]').forEach(x=>x.onchange=()=>{S[x.dataset.sgt]=x.checked;pintaTab();});
+  b.querySelectorAll('[data-sgx]').forEach(x=>x.onclick=()=>sgLimpar(x.dataset.sgx));
   const xx=b.querySelector('#scX');if(xx)xx.onclick=exportar;
   wireTab();}
 
@@ -277,9 +433,10 @@ function importar(){const w=document.createElement('div');w.style.cssText='posit
       const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
       const hi=A.findIndex(r=>r.some(c=>norm(c).startsWith('cod'))&&r.some(c=>norm(c)==='estoque'));if(hi<0)throw new Error('Não achei as colunas Cód. original e Estoque.');
       const H=A[hi].map(norm),ci=H.findIndex(c=>c.startsWith('cod')),mi=H.findIndex(c=>c.startsWith('material')||c.startsWith('descri')),ei=H.indexOf('estoque'),si=H.findIndex(c=>c.startsWith('saida'));
-      const L=[];for(const r of A.slice(hi+1)){const cod=String(r[ci]??'').trim();if(!cod||!/\d/.test(cod)||(mi>=0&&!String(r[mi]).trim()))continue;
-        const est=num(r[ei]),sai=si>=0?num(r[si]):null,x={cod};if(mi>=0)x.material=String(r[mi]).trim();
-        if(tipo==='d'){x.est_d=est;if(si>=0)x.sai_d=sai;}else{x.est_f=est;if(si>=0)x.cons_f=sai;}L.push(x);}
+      const L=[],byc={};/* 06/12/2026: o mesmo código pode vir em vários lotes (Lote Padrão, VENDA…): soma tudo */
+      for(const r of A.slice(hi+1)){const cod=String(r[ci]??'').trim();if(!cod||!/\d/.test(cod)||(mi>=0&&!String(r[mi]).trim()))continue;
+        const est=num(r[ei])||0,sai=si>=0?(num(r[si])||0):null;let x=byc[cod];if(!x){x=byc[cod]={cod};if(mi>=0)x.material=String(r[mi]).trim().replace(/\s+/g,' ');L.push(x);}
+        if(tipo==='d'){x.est_d=(x.est_d||0)+est;if(si>=0)x.sai_d=(x.sai_d||0)+sai;}else{x.est_f=(x.est_f||0)+est;if(si>=0)x.cons_f=(x.cons_f||0)+sai;}}
       if(!L.length)throw new Error('Nenhum item encontrado no arquivo.');
       const novos=L.filter(x=>!IT.some(i=>i.cod===x.cod)).length,comSai=L.filter(x=>(tipo==='d'?x.sai_d:x.cons_f)>0).length;
       if(!confirm(`${tipo==='d'?'Distribuidora':'Fábrica'}: ${L.length} itens no arquivo (${novos} novos, ${comSai} com ${tipo==='d'?'saídas':'consumo'}).\n\nAtualizar o estoque e ${tipo==='d'?'as saídas':'o consumo'} no simulador?`)){st.textContent='Importação cancelada.';return;}
@@ -289,7 +446,7 @@ function importar(){const w=document.createElement('div');w.style.cssText='posit
     inp.value='';});}
 
 /* ---------- Excel ---------- */
-async function exportar(){const at0=ativa();if((S.v==='lc'||S.v==='lt')&&at0)return exportarLista(at0);const L=lista();if(!L.length)return;try{await lib();}catch(_){alert('Não foi possível gerar o Excel agora.');return;}
+async function exportar(){if(S.v==='sg')return sgExcel();const at0=ativa();if((S.v==='lc'||S.v==='lt')&&at0)return exportarLista(at0);const L=lista();if(!L.length)return;try{await lib();}catch(_){alert('Não foi possível gerar o Excel agora.');return;}
   const nomeEmp=(typeof E!=='undefined'&&E[emp()]&&E[emp()].nome)||'',V=VIS.find(v=>v[0]===S.v)[1].replace(/^\S+\s/,'');
   let cab,lin;
   if(S.v==='d'){cab=['Código','Material','kg/m','Estoque','Saídas período','Transf. p/ fábrica','Revenda/mês','Consumo fábrica/mês','Cobertura (meses)','Estoque ideal','Pedido da fábrica','Ajuste','Compra (barras)','Compra (kg)','Cobertura atual (meses)','Status','Alerta'];
