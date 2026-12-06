@@ -104,6 +104,7 @@ const CARD={
  pla:'Nas Planilhas de precificação ficam os custos e as tabelas de preço. As fórmulas ficam travadas; você só preenche o que estiver liberado.',
  est:'Em Estoque e importação você atualiza o estoque da plataforma com a planilha do sistema da empresa.',
  sim:'No Simulador de Compras você vê, item por item, o que a Distribuidora precisa comprar do fornecedor e o que a Fábrica precisa receber da Distribuidora, com base no estoque e nas vendas dos últimos 90 dias. Atualize com o relatório do sistema e confira a Lista de compra.',
+ abc:'Na Classe ABC você vê todos os perfis com estoque e o desenho de cada um. Toque em A, B ou C para classificar o perfil e em Descontinuar nos que vão sair de linha. Use a seleção para marcar vários de uma vez e baixe o PDF dos descontinuados com o estoque.',
  rvi:'O Relatório de vendas mostra os itens orçados e os itens em pedidos, somados por código e cor. Escolha o período, a linha e a cor, e baixe em Excel para planejar as compras.',
  comp:'Onde comprar mostra em quais extrusoras cada perfil é fabricado.',
  conv:'O Conversor de códigos traduz o código de um fornecedor para o código padrão, com o desenho para conferir antes de comprar.',
@@ -172,7 +173,7 @@ function barraVer(hero){
   hero.before(b);}
 
 /* 30/10/2026 · gestor: Central do Gestor e Painel da Equipe em destaque; demais ferramentas agrupadas em chips */
-const GRUPOS=[['🛒','Vendas',['orc','pcom','cat','rvi','pcod']],['📦','Compras e estoque',['sim','pla','est','conv','comp','dist']],
+const GRUPOS=[['🛒','Vendas',['orc','pcom','cat','rvi','pcod']],['📦','Compras e estoque',['sim','abc','pla','est','conv','comp','dist']],
  ['🎓','Treinamento',['ori','esq','mos','dia','e3d']],['🤝','Consultoria FC',['proc','acao','gal','dem','sol','age','mkt','div']]];
 const PAP={gestor:'Gestor',compras:'Compras',vendas:'Vendas',gerente:'Coordenação',marketing:'Marketing',fabrica:'Fábrica',estoque:'Estoque'};
 let EQ=null,EQc=false,EQab=false,EQf='';
