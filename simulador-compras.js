@@ -57,7 +57,18 @@ async function salvaFila(){if(salvando||!FILA.size)return;salvando=true;const L=
   salvando=false;if(FILA.size)salvaFila();}
 async function salvaCfg(campos){Object.assign(C,campos);status('Salvando…');
   const r=await sb.rpc('simc_salvar',{p_token:tok(),p_emp:tok()?null:Demp,p_cfg:campos,p_itens:null});status(r.error?'⚠ Não salvou o parâmetro':'✓ Parâmetro salvo',!!r.error);pinta();}
-function status(t,ruim){const s=document.getElementById('scSt');if(s){s.textContent=t;s.style.color=ruim?'var(--bad)':'var(--muted)';}}
+function status(t,ruim){setTimeout(pintaSalvar,0);const s=document.getElementById('scSt');if(s){s.textContent=t;s.style.color=ruim?'var(--bad)':'var(--muted)';}}
+
+/* 15/12/2026 · botão Salvar (grava na hora) e aviso ao atualizar a página com algo ainda não gravado. O salvamento automático continua. */
+const pend=()=>FILA.size>0||salvando;
+function pintaSalvar(){const b=document.getElementById('scSave');if(!b)return;const p=pend();b.textContent=p?'💾 Salvar agora':'💾 Salvar';b.style.background=p?'var(--warn)':'var(--accent)';b.style.borderColor=p?'var(--warn)':'var(--accent)';}
+const confirmaCampo=()=>{const a=document.activeElement,b=document.getElementById('scBox');if(a&&b&&b.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName))a.blur();};
+const campoRuim=()=>[...document.querySelectorAll('#scBox [data-sgq]')].find(x=>{const v=x.value.trim(),q=v?numIn(v):0;return q==null||q<0||q%1;});
+async function salvarJa(){confirmaCampo();const x=campoRuim();if(x){x.style.borderColor='var(--bad)';x.focus();status('⚠ Corrija a quantidade de '+x.dataset.sgq+': digite um número inteiro de barras.',true);return;}
+  clearTimeout(tSalva);if(pend())status('Salvando…');
+  for(let k=0;k<100&&pend();k++){if(!salvando)await salvaFila();if(FILA.size&&!salvando)break;if(salvando)await new Promise(z=>setTimeout(z,100));}
+  if(!pend())status('✓ Tudo salvo às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Pode atualizar a página.');}
+addEventListener('beforeunload',e=>{confirmaCampo();if(pend()){clearTimeout(tSalva);salvaFila();e.preventDefault();e.returnValue='';}});
 
 /* ---------- tela ---------- */
 const COR={COMPRAR:'p-bad',PEDIR:'p-bad','SÓ TRANSFERIR':'p-warn',OK:'p-ok',EXCESSO:'p-acc','EXCESSO NO GRUPO':'p-acc','SEM MOVIMENTO':'p-mut','SEM CONSUMO':'p-mut','—':'p-mut'};
@@ -98,6 +109,7 @@ function barra(){const sts=S.v==='d'?['COMPRAR','OK','EXCESSO','SEM MOVIMENTO']:
    <input class="inpx" id="scQ" type="search" placeholder="Código ou descrição" value="${h(S.q)}" style="flex:1;min-width:170px;margin:0">
    ${sts.length?`<select class="inpx" id="scS" style="width:auto;margin:0"><option value="">Todos os status</option>${sts.map(s=>`<option ${s===S.st?'selected':''}>${h(s)}</option>`).join('')}</select>`:''}
    ${S.v==='sg'?sgFiltros():S.v==='dr'?drFiltros():`<label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" id="scA" ${S.al?'checked':''}> só com alerta</label>`}
+   ${S.v==='lc'||S.v==='lt'?'':`<button class="btn" type="button" id="scSave" title="Grava agora tudo o que foi digitado e marcado" style="background:var(--accent);color:#fff;border-color:var(--accent)">💾 Salvar</button>`}
    <button class="btn" type="button" id="scNovo">＋ Item novo</button>
    <button class="btn" type="button" id="scImp">📥 Anexar estoque</button>
    ${S.v==='dr'?`<button class="btn" type="button" id="drPdf" style="background:var(--accent);color:#fff;border-color:var(--accent)">📄 PDF da proposta</button><button class="btn" type="button" id="drObra">📄 Lista para a obra</button>`:''}
@@ -106,9 +118,20 @@ function barra(){const sts=S.v==='d'?['COMPRAR','OK','EXCESSO','SEM MOVIMENTO']:
    <span class="nota" id="scSt"></span></div>`;}
 const inp=(i,k,w)=>`<input data-ci="${h(i.cod)}" data-k="${k}" inputmode="decimal" value="${h(vIn(i[k]))}" style="width:${w||62}px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:#fff8e1;color:#222;font:13px var(--f-m,inherit);text-align:right">`;
 const td=(v,b,extra)=>`<td style="text-align:right;${b?'font-weight:800;':''}${extra||''}">${v}</td>`;
+/* 15/12/2026 · descrição em destaque + etiqueta da cor (lida do próprio texto do material; sigla sem tradução certa aparece como está) */
+const CORES={branco:['Branco','#ffffff','#1b2a33','#9fb0ba'],preto:['Preto','#16191c','#ffffff','#16191c'],bronze:['Bronze','#6b4423','#ffffff','#6b4423'],natural:['Natural','#cfd5d9','#1b2a33','#98a4ab'],outra:['','#e9eef1','#1b2a33','#9fb0ba']};
+function corDe(m){const U=String(m||'').toUpperCase();let x;
+  if(x=U.match(/\bCH\s?(\d{4})(\s*\/\s*BZ\s?\d{4})?/))return ['outra',x[0].replace(/\s+/g,'')];
+  if(x=U.match(/\bBZ\s?(\d{4})\b/))return ['bronze','Bronze '+x[1]];
+  if(/\b(BRANCO|BRANCA|BCO|BC)\b/.test(U))return ['branco'];if(/\b(PRETO|PRETA|PRT|PT|PTF)\b/.test(U))return ['preto'];
+  if(/\b(BRONZE|BRZ|BZ)\b/.test(U))return ['bronze'];if(/\b(NATURAL|NT|NF)\b/.test(U))return ['natural'];
+  if(/\bNB\b/.test(U))return ['outra','NB'];return null;}
+function corTag(m){const c=corDe(m);if(!c)return '';const k=CORES[c[0]];
+  return `<span style="display:inline-block;margin-top:5px;padding:3px 12px;border-radius:7px;background:${k[1]};color:${k[2]};border:1.5px solid ${k[3]};font:700 13px var(--f-b);white-space:nowrap">${h(c[1]||k[0])}</span>`;}
+const matTxt=i=>`<div style="font:700 15px/1.3 var(--f-b);color:var(--fg)">${h(i.material)}</div>${corTag(i.material)}`;
 function tabela(L){if(S.v==='dr')return drHtml(L);if(S.v==='sg')return sgHtml(L);if(S.v==='lc'||S.v==='lt')return listaHtml(L);
   if(!L.length)return `<p class="nota">${S.v==='lc'?'Nada para comprar com os dados atuais.':S.v==='lt'?'Nada para transferir com os dados atuais.':'Nenhum item com esses filtros.'}</p>`;
-  const cod=i=>`<td class="mono" style="white-space:nowrap">${h(i.cod)}${i.novo?' <span class="pill p-ok" title="Item incluído na plataforma">novo</span>':''}</td><td style="min-width:220px">${h(i.material)}</td>`;
+  const cod=i=>`<td class="mono" style="white-space:nowrap">${h(i.cod)}${i.novo?' <span class="pill p-ok" title="Item incluído na plataforma">novo</span>':''}</td><td style="min-width:240px">${matTxt(i)}</td>`;
   const al=r=>`<td>${r.al.map(a=>`<span class="pill ${/negativo|Verificar/.test(a)?'p-bad':'p-warn'}" style="white-space:nowrap;margin:1px">${h(a)}</span>`).join('')}</td>`;
   const kgm=i=>`<td title="${h(i.kgm_fonte||'Sem peso na base FC: preencha')}">${inp(i,'kgm',58)}</td>`;
   const del=i=>i.novo?`<td><button class="mini" type="button" data-scdel="${h(i.cod)}" title="Excluir item novo">🗑</button></td>`:'<td></td>';
@@ -270,7 +293,7 @@ function sgHtml(L){if(!L.length)return '<p class="nota">Nenhum perfil com esses 
      <td><input type="checkbox" data-sgsel="${h(i.cod)}" ${S.sel.has(i.cod)?'checked':''} aria-label="Selecionar ${h(i.cod)}"></td>
      <td style="padding:5px 6px">${desenho(i)}</td>
      <td class="mono" style="white-space:nowrap">${h(i.cod)}${i.novo?' <span class="pill p-ok">novo</span>':''}${i.bag?`<div><span class="pill ${i.bag==='sem'?'p-warn':'p-acc'}">${i.bag==='sem'?'sem baguete':'com baguete'}</span></div>`:''}</td>
-     <td style="min-width:200px">${h(i.material)}</td>
+     <td style="min-width:250px;padding:8px 10px 8px 6px">${matTxt(i)}</td>
      <td>${destSel(i)}</td>
      <td style="text-align:right">${i.kgm!=null?n(i.kgm,3):'—'}</td>
      <td style="text-align:right;white-space:nowrap"><b>${n(i.est_d)||0} br</b><div class="nota">${ek}</div></td>
@@ -281,7 +304,7 @@ function sgHtml(L){if(!L.length)return '<p class="nota">Nenhum perfil com esses 
      <td style="text-align:right" data-sgkg="${h(i.cod)}">${cm&&i.kgm?n(brKg(+i.comp_m,i),1):''}</td></tr>`;});
   return lote()+`<div style="overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:10px"><table style="width:100%;border-collapse:collapse;font-size:13px">
    <thead><tr>${th.map(t=>`<th style="position:sticky;top:0;background:var(--surface-2);text-align:left;padding:7px 6px;font-size:12px;border-bottom:1px solid var(--line);z-index:1">${h(t)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
-   <p class="nota" style="margin-top:6px">${L.length} perfis. Digite as barras em "Comprar" (salva sozinho). Clique no desenho para ampliar.</p>`;}
+   <p class="nota" style="margin-top:6px">${L.length} perfis. Digite as barras em "Comprar" (salva sozinho, ou clique em 💾 Salvar). Clique no desenho para ampliar.</p>`;}
 function sgSetQ(cod,v){const i=IT.find(z=>z.cod===cod);if(!i)return;i.comp_m=v;agenda(cod,{comp_m:v});
   const tr=document.querySelector(`[data-sgrow="${CSS.escape(cod)}"]`);
   if(tr){tr.style.background=v>0?'var(--warn-soft)':+i.sug_f>0?'var(--ok-soft)':'';const q=tr.querySelector('[data-sgq]');if(q){q.value=v>0?v:'';q.style.borderColor=v>0?'var(--warn)':'var(--line)';}
@@ -428,7 +451,7 @@ function drHtml(L){if(!L.length)return '<p class="nota">Nenhum perfil marcado co
   const th=['Desenho 2D','Código','Material','Baguete','Estoque Fábrica','Estoque Atacado','Decisão da Direção'];
   const rows=R.map(({i})=>{const l=i.linha||'Outros',g=l!==last?`<tr><td colspan="7" style="background:var(--accent);color:#fff;font-weight:700;padding:7px 10px">${h(l)}</td></tr>`:'';last=l;
     const bg=i.dest_ok==='aprovado'?'background:var(--ok-soft)':i.dest_ok==='recusado'?'background:var(--surface-2);opacity:.75':'';
-    return g+`<tr style="border-top:1px solid var(--line);${bg}"><td style="padding:5px 6px">${desenho(i)}</td><td class="mono">${h(i.cod)}</td><td style="min-width:220px">${h(i.material)}</td>
+    return g+`<tr style="border-top:1px solid var(--line);${bg}"><td style="padding:5px 6px">${desenho(i)}</td><td class="mono">${h(i.cod)}</td><td style="min-width:250px;padding:8px 10px 8px 6px">${matTxt(i)}</td>
      <td>${i.bag?`<span class="pill ${i.bag==='sem'?'p-warn':'p-acc'}">${i.bag==='sem'?'sem baguete':'com baguete'}</span>`:'—'}</td>
      <td style="text-align:right;white-space:nowrap"><b>${n(Math.max(0,+i.est_f||0))} br</b><div class="nota">${i.kgm?n(kgF(i),1)+' kg':''}</div></td>
      <td style="text-align:right;white-space:nowrap">${n(i.est_d)||0} br${i.kgm?`<div class="nota">${n(Math.max(0,+i.est_d||0)*bar*i.kgm,1)} kg</div>`:''}</td>
@@ -497,6 +520,7 @@ function wire(interno){const b=document.getElementById('scBox');if(!b)return;
   const dp=b.querySelector('#drPdf');if(dp)dp.onclick=()=>drPdf(false);const dob=b.querySelector('#drObra');if(dob)dob.onclick=()=>drPdf(true);
   b.querySelectorAll('[data-sgt]').forEach(x=>x.onchange=()=>{S[x.dataset.sgt]=x.checked;pintaTab();});
   b.querySelectorAll('[data-sgx]').forEach(x=>x.onclick=()=>sgLimpar(x.dataset.sgx));
+  const sv=b.querySelector('#scSave');if(sv)sv.onclick=salvarJa;
   const xx=b.querySelector('#scX');if(xx)xx.onclick=exportar;
   wireTab();}
 
