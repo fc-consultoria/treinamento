@@ -15,7 +15,7 @@ const quem=()=>{try{return (typeof PESSOA!=='undefined'&&PESSOA)?PESSOA.nome:'FC
 const reg=a=>{try{if(tok())sb.rpc('emp_registrar',{p_token:tok(),p_area:'simulador',p_acao:a}).then(()=>{},()=>{});}catch(_){}};
 
 let C=null,IT=[],Demp=null,carregando=false,erro='',msg='',REQ=0;/* 16/11/2026: dados presos à empresa (Demp); resposta de outra empresa é descartada */
-const S={v:'sg',q:'',st:'',al:false,guard:false,verOrig:false,ln:'',sf:false,sc:false,de:'',bg:'',sel:new Set()};
+const S={v:'sg',q:'',st:'',al:false,guard:false,verOrig:false,ln:'',sf:false,sc:false,de:'',bg:'',pr:'',sel:new Set()};
 let LS=null,lsErro=false,tLs=null;
 const FILA=new Map();let tSalva=null,salvando=false;
 
@@ -26,10 +26,10 @@ function calc(i){const c=C||{},mes=(+c.periodo||90)/30,exc=+c.exc||2,barra=+c.ba
   const ped=Math.max(0,up(idF-estF+(+i.aj_f||0))),cobAF=consM?estF/consM:null;
   const stF=consM===0?(ped>0?'PEDIR':estF>0?'SEM CONSUMO':'—'):ped>0?'PEDIR':cobAF>cobF*exc?'EXCESSO':'OK';
   const rev=Math.max(0,(+i.sai_d||0)-(+i.transf||0)),revM=rev/mes,dem=revM+consM,cobD=i.cob_d!=null?+i.cob_d:+c.cob_d||2,idD=dem*cobD;
-  const estD=Math.max(0,+i.est_d||0),comp=Math.max(0,up(idD+ped-estD+(+i.aj_d||0))),cobAD=dem?Math.max(0,estD-ped)/dem:null;
-  const stD=dem===0?(comp>0?'COMPRAR':estD>0?'SEM MOVIMENTO':'—'):comp>0?'COMPRAR':cobAD>cobD*exc?'EXCESSO':'OK';
+  const estD=Math.max(0,+i.est_d||0),comp=i.parar?0:Math.max(0,up(idD+ped-estD+(+i.aj_d||0))),cobAD=dem?Math.max(0,estD-ped)/dem:null;
+  const stD=i.parar?'NÃO COMPRAR':dem===0?(comp>0?'COMPRAR':estD>0?'SEM MOVIMENTO':'—'):comp>0?'COMPRAR':cobAD>cobD*exc?'EXCESSO':'OK';
   const estT=estD+estF,cobT=dem?estT/dem:null;
-  const stG=comp>0?'COMPRAR':ped>0?'SÓ TRANSFERIR':dem===0?(estT>0?'SEM MOVIMENTO':'—'):cobT>(+c.cob_d||2)*exc?'EXCESSO NO GRUPO':'OK';
+  const stG=i.parar&&!(ped>0)?'NÃO COMPRAR':comp>0?'COMPRAR':ped>0?'SÓ TRANSFERIR':dem===0?(estT>0?'SEM MOVIMENTO':'—'):cobT>(+c.cob_d||2)*exc?'EXCESSO NO GRUPO':'OK';
   const kgm=i.kgm!=null?+i.kgm:null,al=[];
   if((+i.est_f||0)<0)al.push('Estoque negativo na fábrica ('+n(i.est_f)+')');
   if((+i.est_d||0)<0)al.push('Estoque negativo na distribuidora ('+n(i.est_d)+')');
@@ -71,7 +71,7 @@ async function salvarJa(){confirmaCampo();const x=campoRuim();if(x){x.style.bord
 addEventListener('beforeunload',e=>{confirmaCampo();if(pend()){clearTimeout(tSalva);salvaFila();e.preventDefault();e.returnValue='';}});
 
 /* ---------- tela ---------- */
-const COR={COMPRAR:'p-bad',PEDIR:'p-bad','SÓ TRANSFERIR':'p-warn',OK:'p-ok',EXCESSO:'p-acc','EXCESSO NO GRUPO':'p-acc','SEM MOVIMENTO':'p-mut','SEM CONSUMO':'p-mut','—':'p-mut'};
+const COR={COMPRAR:'p-bad',PEDIR:'p-bad','SÓ TRANSFERIR':'p-warn',OK:'p-ok',EXCESSO:'p-acc','EXCESSO NO GRUPO':'p-acc','SEM MOVIMENTO':'p-mut','SEM CONSUMO':'p-mut','NÃO COMPRAR':'p-bad','—':'p-mut'};
 const pill=s=>`<span class="pill ${COR[s]||'p-mut'}" style="white-space:nowrap">${h(s)}</span>`;
 const VIS=[['sg','🟢 Sugestão de compra'],['dr','📋 Proposta para a Direção'],['d','🏬 Distribuidora'],['f','🏭 Fábrica'],['g','🔗 Grupo'],['lc','🛒 Lista de compra'],['lt','🚚 Lista de transferência']];
 function lista(){const q=S.q.trim().toLowerCase();
@@ -79,7 +79,7 @@ function lista(){const q=S.q.trim().toLowerCase();
     if(q&&!((i.cod||'')+' '+(i.material||'')).toLowerCase().includes(q))return false;
     if(S.al&&!r.al.length)return false;
     if(S.v==='dr'){if(i.destino!=='atacado')return false;if(S.ln&&(i.linha||'Outros')!==S.ln)return false;return true;}
-    if(S.v==='sg'){if(S.de&&(S.de==='-'?!!i.destino:i.destino!==S.de))return false;if(S.bg&&(S.bg==='-'?!!i.bag:i.bag!==S.bg))return false;if(S.ln&&(i.linha||'Outros')!==S.ln)return false;if(S.sf&&!(+i.sug_f>0))return false;if(S.sc&&!(+i.comp_m>0))return false;return true;}
+    if(S.v==='sg'){if(S.de&&(S.de==='-'?!!i.destino:i.destino!==S.de))return false;if(S.bg&&(S.bg==='-'?!!i.bag:i.bag!==S.bg))return false;if(S.ln&&(i.linha||'Outros')!==S.ln)return false;if(S.pr&&(S.pr==='s')!==!!i.parar)return false;if(S.sf&&!(+i.sug_f>0))return false;if(S.sc&&!(+i.comp_m>0))return false;return true;}
     if(S.v==='lc')return r.comp>0;if(S.v==='lt')return r.ped>0;
     if(S.st){const st=S.v==='d'?r.stD:S.v==='f'?r.stF:r.stG;if(st!==S.st)return false;}
     return true;});}
@@ -103,7 +103,7 @@ function params(){const c=C||{},d=k=>Math.round((+c[k]||0)*30);
     ${f('kgm_max','Peso máx. esperado (kg/m)',vIn(c.kgm_max||3),'Pesos acima disso recebem o alerta Verificar peso.')}
     ${f('barra','Comprimento da barra (m)',vIn(c.barra||6),'Converte kg/m em kg por barra.')}</div>
    <p class="nota" style="margin:8px 0 0">Base de estoque: ${c.base_em?h(String(c.base_em).split('-').reverse().join('/')):'—'}${c.por?' · última alteração: '+h(c.por):''}. Os pesos são de referência (base FC): confirme com o fornecedor.</p></details>`;}
-function barra(){const sts=S.v==='d'?['COMPRAR','OK','EXCESSO','SEM MOVIMENTO']:S.v==='f'?['PEDIR','OK','EXCESSO','SEM CONSUMO']:S.v==='g'?['COMPRAR','SÓ TRANSFERIR','OK','EXCESSO NO GRUPO','SEM MOVIMENTO']:[];
+function barra(){const sts=S.v==='d'?['COMPRAR','NÃO COMPRAR','OK','EXCESSO','SEM MOVIMENTO']:S.v==='f'?['PEDIR','OK','EXCESSO','SEM CONSUMO']:S.v==='g'?['COMPRAR','NÃO COMPRAR','SÓ TRANSFERIR','OK','EXCESSO NO GRUPO','SEM MOVIMENTO']:[];
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${VIS.map(([k,l])=>`<button class="btn" type="button" data-scv="${k}" ${S.v===k?'style="background:var(--accent);color:#fff;border-color:var(--accent)"':''}>${l}</button>`).join('')}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
    <input class="inpx" id="scQ" type="search" placeholder="Código ou descrição" value="${h(S.q)}" style="flex:1;min-width:170px;margin:0">
@@ -264,19 +264,21 @@ function refs(i){const m=String(i.material||'').toUpperCase().replace(/ALG-\s+/,
   return [...new Set(o)];}
 const desenho=i=>{const r=refs(i);return r.length?`<img src="/perfis/med/${h(r[0])}.webp" data-alt="${h(r.slice(1).join('|'))}" alt="${h(r[0])}" loading="lazy" data-sgz="1" style="width:120px;height:96px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;cursor:zoom-in" onerror="const a=(this.dataset.alt||'').split('|').filter(Boolean);if(a.length){this.dataset.alt=a.slice(1).join('|');this.src='/perfis/med/'+a[0]+'.webp';}else{this.replaceWith(Object.assign(document.createElement('span'),{className:'nota',textContent:'sem desenho'}));}">`:'<span class="nota">sem desenho</span>';};
 const brKg=(b,i)=>i.kgm&&b!=null&&b!==''?b*(+(C&&C.barra)||6)*i.kgm:null;
-function regraFC(i){if(!i.kgm)return null;const bar=+(C&&C.barra)||6,kg=(Math.max(0,+i.est_d||0)+Math.max(0,+i.est_f||0))*bar*i.kgm;/* atacado + fábrica */if(kg>=150)return 0;return Math.min(up(150/(bar*i.kgm)),up(60/(bar*i.kgm)));}
+function regraFC(i){if(i.parar)return 0;if(!i.kgm)return null;const bar=+(C&&C.barra)||6,kg=(Math.max(0,+i.est_d||0)+Math.max(0,+i.est_f||0))*bar*i.kgm;/* atacado + fábrica */if(kg>=150)return 0;return Math.min(up(150/(bar*i.kgm)),up(60/(bar*i.kgm)));}
 function sgTopo(){const c=C||{},it=IT,sug=it.filter(i=>+i.sug_f>0),cp=it.filter(i=>+i.comp_m>0),sb=sug.reduce((a,i)=>a+(+i.sug_f),0),cb=cp.reduce((a,i)=>a+(+i.comp_m),0),ck=cp.reduce((a,i)=>a+(brKg(+i.comp_m,i)||0),0);
   const box=(t,v,sub,bg)=>`<div class="box" style="margin:0;${bg?'background:'+bg:''}"><div class="nota">${t}</div><b style="font-size:20px">${v}</b>${sub?`<div class="nota">${sub}</div>`:''}</div>`;
   const dt=x=>x?String(x).slice(0,10).split('-').reverse().join('/'):'—';
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">
    ${box('📦 Perfis',n(it.length),'Atacado de '+dt(c.base_em)+' · Fábrica de '+dt(c.base_f))}
    ${box('🟢 Na sugestão anexada',n(sug.length)+' itens',n(sb)+' barras'+(c.sug_nome?' · '+h(c.sug_nome):''),'var(--ok-soft)')}
-   ${box('🟠 Comprar',n(cp.length)+' itens',n(cb)+' barras · '+n(ck,1)+' kg','var(--warn-soft)')}</div>
-   <p class="nota" style="margin:0 0 10px">🟢 Verde = veio na sugestão anexada · 🟠 Laranja = você colocou quantidade de compra. <b>Regra FC:</b> perfil com menos de 150 kg somando Atacado + Fábrica → ~60 kg por perfil e cor, em barras inteiras.${c.sug_em?' Sugestão anexada em '+h(dtl(c.sug_em))+(c.sug_por?' por '+h(c.sug_por):'')+'.':''}</p>`;}
+   ${box('🟠 Comprar',n(cp.length)+' itens',n(cb)+' barras · '+n(ck,1)+' kg','var(--warn-soft)')}
+   ${(P=>box('⛔ Parar de comprar',n(P.length)+' perfis',n(P.reduce((a,i)=>a+Math.max(0,+i.est_d||0)+Math.max(0,+i.est_f||0),0))+' barras ainda em estoque','var(--bad-soft)'))(it.filter(i=>i.parar))}</div>
+   <p class="nota" style="margin:0 0 10px">🟢 Verde = veio na sugestão anexada · 🟠 Laranja = você colocou quantidade de compra · ⛔ Vermelho = parar de comprar. <b>Regra FC:</b> perfil com menos de 150 kg somando Atacado + Fábrica → ~60 kg por perfil e cor, em barras inteiras.${c.sug_em?' Sugestão anexada em '+h(dtl(c.sug_em))+(c.sug_por?' por '+h(c.sug_por):'')+'.':''}</p>`;}
 function sgFiltros(){const ls=[...new Set(IT.map(i=>i.linha||'Outros'))].sort((a,b)=>(LINHAS.indexOf(a)+99)%108-(LINHAS.indexOf(b)+99)%108);
   return `<select class="inpx" id="sgLn" style="width:auto;margin:0"><option value="">Todas as linhas</option>${ls.map(l=>`<option ${l===S.ln?'selected':''}>${h(l)}</option>`).join('')}</select>
    <select class="inpx" data-sgf="de" style="width:auto;margin:0"><option value="">Destino: todos</option>${[['ambos','Fábrica e Atacado'],['atacado','Só Atacado'],['-','A definir']].map(([v,l])=>`<option value="${v}" ${S.de===v?'selected':''}>${l}</option>`).join('')}</select>
    <select class="inpx" data-sgf="bg" style="width:auto;margin:0"><option value="">Baguete: todos</option>${[['com','Com baguete'],['sem','Sem baguete'],['-','Não marcado']].map(([v,l])=>`<option value="${v}" ${S.bg===v?'selected':''}>${l}</option>`).join('')}</select>
+   <select class="inpx" data-sgf="pr" style="width:auto;margin:0"><option value="">Compra: todos</option>${[['s','Parar de comprar'],['n','Continua comprando']].map(([v,l])=>`<option value="${v}" ${S.pr===v?'selected':''}>${l}</option>`).join('')}</select>
    <label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" data-sgt="sf" ${S.sf?'checked':''}> só sugestão</label>
    <label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" data-sgt="sc" ${S.sc?'checked':''}> só com compra</label>
    <button class="btn" type="button" data-sgx="sug" title="Tira a marcação verde de todos os itens">🧹 Limpar sugestão</button>
@@ -285,22 +287,23 @@ const ordLn=l=>{const k=LINHAS.indexOf(l||'Outros');return k<0?7:k;};
 function sgRows(L){return L.slice().sort((a,b)=>ordLn(a.i.linha)-ordLn(b.i.linha)||String(a.i.material).localeCompare(String(b.i.material),'pt-BR'));}
 function sgHtml(L){if(!L.length)return '<p class="nota">Nenhum perfil com esses filtros.</p>';
   const R=sgRows(L),cnt={};R.forEach(({i})=>{const l=i.linha||'Outros';cnt[l]=(cnt[l]||0)+1;});let last=null;
-  const th=['','Desenho 2D','Código','Material','Destino','kg/m','Estoque Atacado','Estoque Fábrica','Sugestão anexada','Regra FC','Comprar (barras)','kg'];
-  const rows=R.map(({i})=>{const l=i.linha||'Outros',g=l!==last?`<tr><td colspan="12" style="background:var(--accent);color:#fff;font-weight:700;padding:7px 10px">${h(l)} <span style="font-weight:400;opacity:.85">· ${cnt[l]} perfis</span></td></tr>`:'';last=l;
+  const th=['','Desenho 2D','Código','Material','Destino','Parar de comprar','kg/m','Estoque Atacado','Estoque Fábrica','Sugestão anexada','Regra FC','Comprar (barras)','kg'];
+  const rows=R.map(({i})=>{const l=i.linha||'Outros',g=l!==last?`<tr><td colspan="13" style="background:var(--accent);color:#fff;font-weight:700;padding:7px 10px">${h(l)} <span style="font-weight:400;opacity:.85">· ${cnt[l]} perfis</span></td></tr>`:'';last=l;
     const cm=+i.comp_m>0,sf=+i.sug_f>0,fc=regraFC(i),bar=+(C&&C.barra)||6,ek=i.kgm?n(Math.max(0,+i.est_d||0)*bar*i.kgm,1)+' kg':'';
-    const bg=cm?'background:var(--warn-soft)':sf?'background:var(--ok-soft)':'';
+    const bg=i.parar?'background:var(--bad-soft)':cm?'background:var(--warn-soft)':sf?'background:var(--ok-soft)':'';
     return g+`<tr data-sgrow="${h(i.cod)}" style="border-top:1px solid var(--line);${bg}">
      <td><input type="checkbox" data-sgsel="${h(i.cod)}" ${S.sel.has(i.cod)?'checked':''} aria-label="Selecionar ${h(i.cod)}"></td>
      <td style="padding:5px 6px">${desenho(i)}</td>
      <td class="mono" style="white-space:nowrap">${h(i.cod)}${i.novo?' <span class="pill p-ok">novo</span>':''}${i.bag?`<div><span class="pill ${i.bag==='sem'?'p-warn':'p-acc'}">${i.bag==='sem'?'sem baguete':'com baguete'}</span></div>`:''}</td>
      <td style="min-width:250px;padding:8px 10px 8px 6px">${matTxt(i)}</td>
      <td>${destSel(i)}</td>
+     <td style="text-align:center"><label style="display:inline-flex;flex-direction:column;gap:4px;align-items:center;cursor:pointer;padding:6px 8px"><input type="checkbox" data-parar="${h(i.cod)}" ${i.parar?'checked':''} aria-label="Parar de comprar ${h(i.cod)}" style="width:20px;height:20px;accent-color:var(--bad);cursor:pointer">${i.parar?'<b style="color:var(--bad);font-size:12px;white-space:nowrap">⛔ Parar</b>':''}</label></td>
      <td style="text-align:right">${i.kgm!=null?n(i.kgm,3):'—'}</td>
      <td style="text-align:right;white-space:nowrap"><b>${n(i.est_d)||0} br</b><div class="nota">${ek}</div></td>
      <td style="text-align:right;white-space:nowrap">${i.est_f!=null?`<b>${n(i.est_f)} br</b>${i.kgm?`<div class="nota">${n(kgF(i),1)} kg</div>`:''}<div class="nota"><b>Total ${n(Math.max(0,+i.est_d||0)+Math.max(0,+i.est_f||0))} br</b>${i.kgm?' · '+n((Math.max(0,+i.est_d||0)+Math.max(0,+i.est_f||0))*bar*i.kgm,1)+' kg':''}</div>`:'—'}</td>
-     <td style="text-align:right;white-space:nowrap">${sf?`<b style="color:var(--ok)">${n(i.sug_f)} br</b>${i.kgm?`<div class="nota">${n(brKg(+i.sug_f,i),1)} kg</div>`:''}<button class="mini" type="button" data-sguse="${h(i.cod)}" data-q="${+i.sug_f}">usar</button>`:''}</td>
-     <td style="text-align:right;white-space:nowrap">${fc==null?'<span class="nota">sem peso</span>':fc?`${n(fc)} br <button class="mini" type="button" data-sguse="${h(i.cod)}" data-q="${fc}">usar</button>`:'<span class="nota">acima de 150 kg</span>'}</td>
-     <td><input data-sgq="${h(i.cod)}" inputmode="numeric" value="${cm?h(i.comp_m):''}" placeholder="—" style="width:76px;padding:5px 7px;border:1.5px solid ${cm?'var(--warn)':'var(--line)'};border-radius:7px;background:var(--surface);color:var(--fg);font:600 14px var(--f-b);text-align:right"></td>
+     <td style="text-align:right;white-space:nowrap">${sf?`<b style="color:var(--ok)">${n(i.sug_f)} br</b>${i.kgm?`<div class="nota">${n(brKg(+i.sug_f,i),1)} kg</div>`:''}${i.parar?'':`<button class="mini" type="button" data-sguse="${h(i.cod)}" data-q="${+i.sug_f}">usar</button>`}`:''}</td>
+     <td style="text-align:right;white-space:nowrap">${i.parar?'<span class="nota">não comprar</span>':fc==null?'<span class="nota">sem peso</span>':fc?`${n(fc)} br <button class="mini" type="button" data-sguse="${h(i.cod)}" data-q="${fc}">usar</button>`:'<span class="nota">acima de 150 kg</span>'}</td>
+     <td><input data-sgq="${h(i.cod)}" ${i.parar?'disabled title="Marcado para parar de comprar"':''} inputmode="numeric" value="${cm?h(i.comp_m):''}" placeholder="—" style="width:76px;padding:5px 7px;border:1.5px solid ${cm?'var(--warn)':'var(--line)'};border-radius:7px;background:var(--surface);color:var(--fg);font:600 14px var(--f-b);text-align:right"></td>
      <td style="text-align:right" data-sgkg="${h(i.cod)}">${cm&&i.kgm?n(brKg(+i.comp_m,i),1):''}</td></tr>`;});
   return lote()+`<div style="overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:10px"><table style="width:100%;border-collapse:collapse;font-size:13px">
    <thead><tr>${th.map(t=>`<th style="position:sticky;top:0;background:var(--surface-2);text-align:left;padding:7px 6px;font-size:12px;border-bottom:1px solid var(--line);z-index:1">${h(t)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
@@ -371,8 +374,8 @@ function sgImportar(){const w=document.createElement('div');w.style.cssText='pos
 /* --- Excel e PDF da sugestão --- */
 async function sgExcel(){const L=sgRows(lista());if(!L.length)return;try{await lib();}catch(_){alert('Não foi possível gerar o Excel agora.');return;}
   const nomeEmp=(typeof E!=='undefined'&&E[emp()]&&E[emp()].nome)||'',bar=+(C&&C.barra)||6;
-  const cab=['Linha','Código','Material','Baguete','Destino','kg/m','Estoque distrib. (barras)','Estoque distrib. (kg)','Estoque fábrica (barras)','Sugestão anexada (barras)','Regra FC (barras)','Comprar (barras)','Comprar (kg)'];
-  const lin=L.map(({i})=>{const fc=regraFC(i);return [i.linha||'Outros',i.cod,i.material,i.bag==='sem'?'sem baguete':i.bag==='com'?'com baguete':'',DEST[i.destino]||'A definir',i.kgm,i.est_d,i.kgm?+((+i.est_d||0)*bar*i.kgm).toFixed(1):null,i.est_f,+i.sug_f||null,fc,+i.comp_m||null,+i.comp_m&&i.kgm?+brKg(+i.comp_m,i).toFixed(1):null];});
+  const cab=['Linha','Código','Material','Baguete','Destino','Parar de comprar','kg/m','Estoque distrib. (barras)','Estoque distrib. (kg)','Estoque fábrica (barras)','Sugestão anexada (barras)','Regra FC (barras)','Comprar (barras)','Comprar (kg)'];
+  const lin=L.map(({i})=>{const fc=regraFC(i);return [i.linha||'Outros',i.cod,i.material,i.bag==='sem'?'sem baguete':i.bag==='com'?'com baguete':'',DEST[i.destino]||'A definir',i.parar?'SIM':'',i.kgm,i.est_d,i.kgm?+((+i.est_d||0)*bar*i.kgm).toFixed(1):null,i.est_f,+i.sug_f||null,fc,+i.comp_m||null,+i.comp_m&&i.kgm?+brKg(+i.comp_m,i).toFixed(1):null];});
   const ws=XLSX.utils.aoa_to_sheet([['Sugestão de compra de perfis · '+nomeEmp],['Gerado em '+new Date().toLocaleString('pt-BR')+(C.sug_nome?' · '+C.sug_nome:'')],[],cab,...lin]);ws['!cols']=cab.map((c,k)=>({wch:k===2?46:Math.max(10,c.length+2)}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sugestão de compra');XLSX.writeFile(wb,'Sugestao_de_compra_'+new Date().toISOString().slice(0,10)+'.xlsx');reg('baixou Excel da sugestão de compra');}
 function jspdf(){return window.jspdf?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
@@ -397,7 +400,7 @@ async function sgPdf(){const L=sgRows(lista());if(!L.length){alert('Nenhum perfi
     doc.setDrawColor(210,218,224);doc.setLineWidth(.2);doc.line(M,y+rh,W-M,y+rh);
     if(img){const s=Math.min((cols[0]-2)/img.w,(rh-2)/img.h);try{doc.addImage(img.d,'JPEG',X[0]+1+(cols[0]-2-img.w*s)/2,y+1+(rh-2-img.h*s)/2,img.w*s,img.h*s);}catch(_){}}
     const mid=nl=>y+(rh-nl*3.3)/2+2.6;doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(20);
-    doc.text(String(i.cod),X[1]+2,mid(1));doc.text(ds,X[2]+2,mid(ds.length));doc.text(i.kgm!=null?n(i.kgm,3):'—',X[4]-2,mid(1),{align:'right'});
+    doc.text(String(i.cod),X[1]+2,mid(1));doc.text(ds,X[2]+2,mid(ds.length));if(i.parar){doc.setFont('helvetica','bold');doc.setTextColor(180,35,24);doc.text('PARAR DE COMPRAR',X[9]-2,mid(1),{align:'right'});doc.setFont('helvetica','normal');doc.setTextColor(20);}doc.text(i.kgm!=null?n(i.kgm,3):'—',X[4]-2,mid(1),{align:'right'});
     doc.text((n(i.est_d)||'0')+' br',X[5]-2,mid(i.kgm?2:1),{align:'right'});if(i.kgm){doc.setFontSize(6.5);doc.setTextColor(110);doc.text(n((+i.est_d||0)*bar*i.kgm,1)+' kg',X[5]-2,mid(2)+3.3,{align:'right'});doc.setFontSize(7.5);doc.setTextColor(20);}
     doc.text(i.est_f!=null?n(i.est_f)+' br':'—',X[6]-2,mid(1),{align:'right'});
     if(+i.sug_f>0){doc.setFont('helvetica','bold');doc.setTextColor(31,122,69);doc.text(n(i.sug_f)+' br',X[7]-2,mid(1),{align:'right'});}
@@ -420,15 +423,28 @@ function lote(){const n0=S.sel.size;return `<div class="box" style="margin:0 0 8
   <button class="mini" type="button" data-lote="destino:" ${n0?'':'disabled'}>A definir</button>
   <span class="nota">·</span>
   <button class="mini" type="button" data-lote="bag:com" ${n0?'':'disabled'}>com baguete</button>
-  <button class="mini" type="button" data-lote="bag:sem" ${n0?'':'disabled'}>sem baguete</button></div>`;}
+  <button class="mini" type="button" data-lote="bag:sem" ${n0?'':'disabled'}>sem baguete</button>
+  <span class="nota">·</span>
+  <button class="mini" type="button" data-plote="1" ${n0?'':'disabled'}>⛔ parar de comprar</button>
+  <button class="mini" type="button" data-plote="" ${n0?'':'disabled'}>voltar a comprar</button></div>`;}
+/* 15/12/2026 · Parar de comprar: zera a compra digitada (com aviso), bloqueia o campo e tira o perfil do cálculo de compra. */
+function marcaParar(cods,v){const L=cods.map(c=>IT.find(z=>z.cod===c)).filter(i=>i&&!!i.parar!==v);if(!L.length)return true;
+  const q=v?L.filter(i=>+i.comp_m>0):[];
+  if(q.length&&!confirm(q.length===1?`O perfil ${q[0].cod} tem ${n(q[0].comp_m)} barras em Comprar. Parar de comprar e zerar essa quantidade?`:`${q.length} perfis têm quantidade em Comprar. Parar de comprar e zerar essas quantidades?`))return false;
+  if(L.length>20&&!q.length&&!confirm(`${v?'Parar de comprar':'Voltar a comprar'} ${L.length} perfis?`))return false;
+  L.forEach(i=>{const x={parar:v};i.parar=v;if(v&&+i.comp_m>0){i.comp_m=null;x.comp_m=null;}agenda(i.cod,x);});
+  reg((v?'parar de comprar: ':'voltar a comprar: ')+(L.length===1?L[0].cod:L.length+' perfis'));return true;}
+function pintaMantendo(){const a=document.querySelector('#scTab [style*="max-height:75vh"]'),t=a?a.scrollTop:0,l=a?a.scrollLeft:0;pintaTab();refazTopo();const b=document.querySelector('#scTab [style*="max-height:75vh"]');if(b){b.scrollTop=t;b.scrollLeft=l;}}
 function wireDest(b){
   b.querySelectorAll('[data-dest]').forEach(x=>x.onchange=()=>{const i=IT.find(z=>z.cod===x.dataset.dest);if(!i)return;i.destino=x.value||null;if(i.destino!=='atacado')i.dest_ok=null;
-    agenda(i.cod,{destino:x.value,dest_ok:i.dest_ok||''});reg('destino '+i.cod+': '+(DEST[x.value]||'a definir'));pintaTab();refazTopo();});
+    agenda(i.cod,{destino:x.value,dest_ok:i.dest_ok||''});reg('destino '+i.cod+': '+(DEST[x.value]||'a definir'));pintaMantendo();});
   b.querySelectorAll('[data-sgsel]').forEach(x=>x.onchange=()=>{x.checked?S.sel.add(x.dataset.sgsel):S.sel.delete(x.dataset.sgsel);const l=document.createElement('div');l.innerHTML=lote();const o=b.querySelector('#scTab>.box');if(o){o.replaceWith(l.firstElementChild);wireLote(b);}});
   wireLote(b);
+  b.querySelectorAll('[data-parar]').forEach(x=>x.onchange=()=>{if(marcaParar([x.dataset.parar],x.checked))pintaMantendo();else x.checked=false;});
   b.querySelectorAll('[data-drok]').forEach(x=>x.onclick=()=>{const i=IT.find(z=>z.cod===x.dataset.drok);if(!i)return;const v=x.dataset.v;i.dest_ok=i.dest_ok===v?null:v;i.dest_por=quem();
     agenda(i.cod,{dest_ok:i.dest_ok||''});reg('direção '+(i.dest_ok||'desfez')+' '+i.cod);pintaTab();refazTopo();});}
-function wireLote(b){const a=b.querySelector('#sgAll');if(a)a.onchange=()=>{const L=lista().map(({i})=>i.cod);if(a.checked)L.forEach(c=>S.sel.add(c));else L.forEach(c=>S.sel.delete(c));pintaTab();};
+function wireLote(b){b.querySelectorAll('[data-plote]').forEach(x=>x.onclick=()=>{if(!S.sel.size)return;if(marcaParar([...S.sel],!!x.dataset.plote)){S.sel.clear();pintaMantendo();}});
+  const a=b.querySelector('#sgAll');if(a)a.onchange=()=>{const L=lista().map(({i})=>i.cod);if(a.checked)L.forEach(c=>S.sel.add(c));else L.forEach(c=>S.sel.delete(c));pintaTab();};
   b.querySelectorAll('[data-lote]').forEach(x=>x.onclick=()=>{const [k,v]=x.dataset.lote.split(':');const cods=[...S.sel];if(!cods.length)return;
     if(cods.length>20&&!confirm(`Marcar ${cods.length} perfis como "${k==='bag'?(v==='com'?'com baguete':'sem baguete'):(DEST[v]||'A definir')}"?`))return;
     cods.forEach(c=>{const i=IT.find(z=>z.cod===c);if(!i)return;i[k]=v||null;const x2={[k]:v};if(k==='destino'&&v!=='atacado'){i.dest_ok=null;x2.dest_ok='';}agenda(c,x2);});
