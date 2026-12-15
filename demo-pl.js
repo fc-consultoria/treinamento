@@ -1,4 +1,4 @@
-/* ===== Painel da Matriz · Demonstrativos da Plataforma FC 3D (link de 24 horas) =====
+/* ===== Painel da Matriz · Demonstrativos da Plataforma FC 3D (link de 36 horas) =====
    16/11/2026: versão simples. Saíram os textos prontos por etapa e o quadro de abordagem (não deram resultado).
    Lista quem entrou pelo link (fc3d/clientes/demo/), avisa quando entra alguém novo e permite liberar, recusar, +24 h e pausar.
    Usa a sessão do Acesso FC da Plataforma (mesmo navegador) ou a senha da FC digitada aqui uma vez. */
@@ -31,7 +31,7 @@
     const hs=H.map((v,h)=>`<div title="${h+6}h · ${tmp(v)}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px"><div style="width:100%;height:${Math.round(v*44/mx)}px;background:${v?'#02717d':'transparent'};border-radius:3px 3px 0 0"></div><span style="font-size:9.5px;color:#7a8a8c">${(h+6)%3?'':h+6}</span></div>`).join('');
     return `<div style="border:1px solid #e1e9ec;border-radius:12px;padding:12px 14px;margin:0 0 12px"><b>📊 Onde mais usaram · todos os demonstrativos</b> <span class="note">tempo total ${tmp(tot)}</span>${bar}
       ${tips?`<p class="note" style="margin:8px 0 0">Tipologias mais vistas na Fábrica 3D: ${tips}</p>`:''}
-      <p class="note" style="margin:10px 0 2px">Horários de uso (06h às 24h · a madrugada não conta no prazo de 24 h)</p><div style="display:flex;gap:2px;height:60px;align-items:flex-end">${hs}</div></div>`;}
+      <p class="note" style="margin:10px 0 2px">Horários de uso (06h às 24h · a madrugada não conta no prazo de 36 h)</p><div style="display:flex;gap:2px;height:60px;align-items:flex-end">${hs}</div></div>`;}
   async function token(){for(const t of [TOK,lg(KT),lg('pfc-token')]){if(!t)continue;try{await rpc('pfc_adm_demo_lista',{p_token:t});TOK=t;return t;}catch(_){}}TOK=null;return null;}
   async function carregar(){if(!TOK&&!await token()){D=null;ui();return;}
     try{D=await rpc('pfc_adm_demo_lista',{p_token:TOK})||[];}catch(_){TOK=null;D=null;ui();return;}
@@ -40,7 +40,7 @@
     const nov=D.filter(d=>!vis.includes(d.id));
     if(nov.length&&!(primeira&&!vis.length))nov.forEach(avisar);
     ls(KV,JSON.stringify(D.map(d=>d.id).slice(0,500)));primeira=false;ui();}
-  function avisar(d){const o={k:'demo-'+d.id,titulo:`🧊 ${d.nome} entrou no demonstrativo`,sub:'Plataforma FC 3D · link de 24 horas',texto:'WhatsApp: '+d.whats,wa:zap(d.whats),
+  function avisar(d){const o={k:'demo-'+d.id,titulo:`🧊 ${d.nome} entrou no demonstrativo`,sub:'Plataforma FC 3D · link de 36 horas',texto:'WhatsApp: '+d.whats,wa:zap(d.whats),
       fn:()=>{try{ptab('ped');}catch(_){}setTimeout(()=>{const c=document.getElementById('dplCard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},300);}};
     if(window.alertaGrande)window.alertaGrande(o);
     try{if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){const n=new Notification(o.titulo,{body:o.sub,tag:o.k,requireInteraction:true});n.onclick=()=>{window.focus();n.close();o.fn();};}}catch(_){}}

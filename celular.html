@@ -190,7 +190,7 @@ if(!app&&/iPhone|iPad/.test(navigator.userAgent))$('dicaInst').hidden=false;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 
 /* ===== abas ===== */
-const TIT={hj:'Hoje',cx:'Caixa de entrada',de:'Demandas',fi:'Financeiro',ma:'Mais',ac:'Liberar acessos',rp:'Para responder',on:'Quem está on-line',dm:'Demonstrativos de 24 h',ag:'Agenda · visitas e viagens',ls:'Login Acessos Sistema',ob:'Obras · acertos com parceiros'};
+const TIT={hj:'Hoje',cx:'Caixa de entrada',de:'Demandas',fi:'Financeiro',ma:'Mais',ac:'Liberar acessos',rp:'Para responder',on:'Quem está on-line',dm:'Demonstrativos de 36 h',ag:'Agenda · visitas e viagens',ls:'Login Acessos Sistema',ob:'Obras · acertos com parceiros'};
 let ABA='hj';const NAVDE={ac:'ma',rp:'ma',on:'ma',dm:'ma',ls:'ma',ob:'ma'};
 function aba(s){ABA=s;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===(NAVDE[s]||s)));
   document.querySelectorAll('.sec').forEach(x=>x.classList.toggle('on',x.id==='s-'+s));$('tit').textContent=TIT[s];
@@ -288,7 +288,7 @@ $('onL').addEventListener('click',async e=>{const g=e.target.closest('[data-pid]
   if(x.error||!x.data){alert('Não foi possível abrir a conversa.');return;}
   if(window.FCConversas&&FCConversas.abrirMatriz)FCConversas.abrirMatriz(x.data);});
 
-/* ===== 🧪 Demonstrativos de 24 h (link fc3d/clientes/demo/) · 16/11/2026 ===== */
+/* ===== 🧪 Demonstrativos de 36 h (link fc3d/clientes/demo/) · 16/11/2026 ===== */
 const DM_KT='pfc-token-painel';let DM=null,DMTOK=null,DMU=null;
 const DMODS=[['Visita de Obra','#c26a00'],['Fábrica 3D','#02717d'],['Catálogo 3D','#5b4bc4'],['Início e outras telas','#8a9a9c']];
 const dmMod=t=>{t=String(t||'');if(/^Visita de Obra/.test(t))return 'Visita de Obra';if(/^(Fábrica 3D|Orientativo 3D|Simulador Fábrica|Montagens|Tipologias|Desenho técnico)/.test(t))return 'Fábrica 3D';if(/^Catálogo 3D/.test(t))return 'Catálogo 3D';return 'Início e outras telas';};
@@ -327,7 +327,7 @@ function dmPinta(){const L=$('dmL');
       :`<button class="bt n" type="button" data-dmais="${d.id}">+24 h</button><button class="bt ${d.ativo?'r':'p'}" type="button" data-da="${d.id}" data-v="${d.ativo?0:1}">${d.ativo?'Pausar':'Reativar'}</button>`}
       <a class="bt w" href="${zapDm(d.whats)}" target="_blank" rel="noopener">WhatsApp</a></div>
     <div class="bts"><button class="bt r" type="button" data-dx="${d.id}">🗑 Excluir cadastro</button></div></div>`;};
-  L.innerHTML=DM.length?dmGraf()+DM.map(card).join('')+'<div class="dica">Link para enviar: https://fc-consultoria.github.io/fc3d/clientes/demo/ · vale 24 h a partir do primeiro acesso (00h às 06h não conta).</div>'
+  L.innerHTML=DM.length?dmGraf()+DM.map(card).join('')+'<div class="dica">Link para enviar: https://fc-consultoria.github.io/fc3d/clientes/demo/ · vale 36 h a partir do primeiro acesso (00h às 06h não conta).</div>'
     :'<div class="vazio"><i>🧪</i><b>Ninguém se cadastrou ainda</b>Quando alguém abrir o link do demonstrativo, aparece aqui.</div>';}
 $('dmL').addEventListener('click',async e=>{const b=e.target.closest('[data-dl],[data-dmais],[data-da],[data-dx]');if(!b)return;
   if(b.dataset.dx){const d=(DM||[]).find(x=>String(x.id)===b.dataset.dx);if(!confirm('Excluir o cadastro de '+(d?d.nome:'')+'? O acesso termina na hora. Não dá para desfazer.'))return;
@@ -928,7 +928,7 @@ document.addEventListener('click',async e=>{const q=s=>e.target.closest(s);let x
 });
 
 
-function maPinta(){const el=$('maL');if(!el)return;const n=[['ac','🔑','Liberar acessos',AC.length],['rp','📩','Para responder',(RP.itens||[]).length],['on','🟢','Quem está on-line',ON.length],['dm','🧪','Demonstrativos de 24 h',(DM||[]).filter(d=>d.status==='pendente').length],['ob','🏗','Obras · acertos com parceiros',0],['ls','🔐','Login Acessos Sistema',0]];
+function maPinta(){const el=$('maL');if(!el)return;const n=[['ac','🔑','Liberar acessos',AC.length],['rp','📩','Para responder',(RP.itens||[]).length],['on','🟢','Quem está on-line',ON.length],['dm','🧪','Demonstrativos de 36 h',(DM||[]).filter(d=>d.status==='pendente').length],['ob','🏗','Obras · acertos com parceiros',0],['ls','🔐','Login Acessos Sistema',0]];
   el.innerHTML=n.map(([k,i,t,c])=>`<div class="cd" data-ir="${k}" role="button"><div class="top"><b>${i} ${t}</b><span>${c?'<span class="tag tg-x">'+c+'</span>':'›'}</span></div></div>`).join('');}
 
 /* ---------- 🔔 Alertas (com o app aberto): 4 h úteis sem resposta e "Fechar o dia" às 17:30, só seg–sex ---------- */
