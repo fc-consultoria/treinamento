@@ -288,11 +288,11 @@ function sgRows(L){return L.slice().sort((a,b)=>ordLn(a.i.linha)-ordLn(b.i.linha
 function sgHtml(L){if(!L.length)return '<p class="nota">Nenhum perfil com esses filtros.</p>';
   const R=sgRows(L),cnt={};R.forEach(({i})=>{const l=i.linha||'Outros';cnt[l]=(cnt[l]||0)+1;});let last=null;
   const th=['','Desenho 2D','Código','Material','Destino','Parar de comprar','kg/m','Estoque Atacado','Estoque Fábrica','Sugestão anexada','Regra FC','Comprar (barras)','kg'];
-  const rows=R.map(({i})=>{const l=i.linha||'Outros',g=l!==last?`<tr><td colspan="13" style="background:var(--accent);color:#fff;font-weight:700;padding:7px 10px">${h(l)} <span style="font-weight:400;opacity:.85">· ${cnt[l]} perfis</span></td></tr>`:'';last=l;
+  const rows=R.map(({i})=>{const l=i.linha||'Outros',g=l!==last?`<tr><td colspan="13" style="background:var(--accent);color:#fff;font-weight:700;padding:7px 10px 7px 6px"><label style="display:inline-flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" data-sggrp="${h(l)}" ${R.every(z=>(z.i.linha||'Outros')!==l||S.sel.has(z.i.cod))?'checked':''} aria-label="Selecionar a linha ${h(l)}" style="width:18px;height:18px">${h(l)} <span style="font-weight:400;opacity:.85">· ${cnt[l]} perfis · marcar todos da linha</span></label></td></tr>`:'';last=l;
     const cm=+i.comp_m>0,sf=+i.sug_f>0,fc=regraFC(i),bar=+(C&&C.barra)||6,ek=i.kgm?n(Math.max(0,+i.est_d||0)*bar*i.kgm,1)+' kg':'';
     const bg=i.parar?'background:var(--bad-soft)':cm?'background:var(--warn-soft)':sf?'background:var(--ok-soft)':'';
     return g+`<tr data-sgrow="${h(i.cod)}" style="border-top:1px solid var(--line);${bg}">
-     <td><input type="checkbox" data-sgsel="${h(i.cod)}" ${S.sel.has(i.cod)?'checked':''} aria-label="Selecionar ${h(i.cod)}"></td>
+     <td><input type="checkbox" style="width:18px;height:18px;cursor:pointer" data-sgsel="${h(i.cod)}" ${S.sel.has(i.cod)?'checked':''} aria-label="Selecionar ${h(i.cod)}"></td>
      <td style="padding:5px 6px">${desenho(i)}</td>
      <td class="mono" style="white-space:nowrap">${h(i.cod)}${i.novo?' <span class="pill p-ok">novo</span>':''}${i.bag?`<div><span class="pill ${i.bag==='sem'?'p-warn':'p-acc'}">${i.bag==='sem'?'sem baguete':'com baguete'}</span></div>`:''}</td>
      <td style="min-width:250px;padding:8px 10px 8px 6px">${matTxt(i)}</td>
@@ -414,19 +414,18 @@ async function sgPdf(){const L=sgRows(lista());if(!L.length){alert('Nenhum perfi
    bag: 'com' / 'sem' baguete. dest_ok: 'aprovado' / 'recusado' pela Direção. */
 const DEST={ambos:'Fábrica e Atacado',atacado:'Só Atacado'};
 const destSel=i=>`<select data-dest="${h(i.cod)}" style="padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:${i.destino==='atacado'?'var(--bad-soft)':i.destino==='ambos'?'var(--accent-soft)':'var(--surface)'};color:var(--fg);font:600 12.5px var(--f-b)"><option value="">A definir</option>${Object.entries(DEST).map(([v,l])=>`<option value="${v}" ${i.destino===v?'selected':''}>${l}</option>`).join('')}</select>${i.destino==='atacado'&&i.dest_ok?`<div class="nota">${i.dest_ok==='aprovado'?'✅ aprovado':'✖ recusado'}</div>`:''}`;
-function lote(){const n0=S.sel.size;return `<div class="box" style="margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px">
-  <label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" id="sgAll"> selecionar todos da lista</label>
-  <b class="nota" style="color:var(--fg)">${n0} selecionado${n0===1?'':'s'}</b>
-  <span class="nota">Marcar como:</span>
-  <button class="mini" type="button" data-lote="destino:atacado" ${n0?'':'disabled'}>Só Atacado</button>
-  <button class="mini" type="button" data-lote="destino:ambos" ${n0?'':'disabled'}>Fábrica e Atacado</button>
-  <button class="mini" type="button" data-lote="destino:" ${n0?'':'disabled'}>A definir</button>
-  <span class="nota">·</span>
-  <button class="mini" type="button" data-lote="bag:com" ${n0?'':'disabled'}>com baguete</button>
-  <button class="mini" type="button" data-lote="bag:sem" ${n0?'':'disabled'}>sem baguete</button>
-  <span class="nota">·</span>
-  <button class="mini" type="button" data-plote="1" ${n0?'':'disabled'}>⛔ parar de comprar</button>
-  <button class="mini" type="button" data-plote="" ${n0?'':'disabled'}>voltar a comprar</button></div>`;}
+function lote(){const n0=S.sel.size,bt=(at,t,c)=>`<button type="button" ${at} style="font:700 13.5px var(--f-b);padding:8px 13px;border-radius:9px;border:1.5px solid ${c||'var(--line)'};background:var(--surface);color:${c||'var(--fg)'};cursor:pointer;white-space:nowrap">${t}</button>`,
+  gr=(t,x)=>`<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="nota" style="font-weight:600">${t}</span>${x}</span>`;
+  /* com perfis selecionados, os comandos ficam presos no rodapé da tela, visíveis em qualquer ponto da lista */
+  return `<div class="lotew"><div class="box" style="margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px">
+  <label class="nota" style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" id="sgAll" style="width:18px;height:18px"> selecionar todos da lista</label>
+  <span class="nota">${n0?`<b style="color:var(--fg)">${n0} selecionado${n0===1?'':'s'}</b>: escolha o destino na barra que aparece embaixo.`:'☑ Marque a caixinha de vários perfis (ou da linha inteira) para definir o destino de todos de uma vez. Com <b>Shift</b> você marca do primeiro ao último.'}</span></div>
+  ${n0?`<div role="toolbar" aria-label="Comandos para os perfis selecionados" style="position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100vw - 110px);box-sizing:border-box;display:flex;gap:8px 18px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--surface);border:2px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.28)">
+   <b style="font-size:15px;color:var(--accent);white-space:nowrap">${n0} selecionado${n0===1?'':'s'}</b>
+   ${gr('Destino:',bt('data-lote="destino:ambos"','🏭 Fábrica e Atacado','var(--accent)')+bt('data-lote="destino:atacado"','🏬 Só Atacado','var(--bad)')+bt('data-lote="destino:"','A definir'))}
+   ${gr('Baguete:',bt('data-lote="bag:com"','com')+bt('data-lote="bag:sem"','sem'))}
+   ${gr('Compra:',bt('data-plote="1"','⛔ Parar')+bt('data-plote=""','Voltar'))}
+   ${bt('data-lotex="1"','✖ Limpar seleção')}</div>`:''}</div>`;}
 /* 15/12/2026 · Parar de comprar: zera a compra digitada (com aviso), bloqueia o campo e tira o perfil do cálculo de compra. */
 function marcaParar(cods,v){const L=cods.map(c=>IT.find(z=>z.cod===c)).filter(i=>i&&!!i.parar!==v);if(!L.length)return true;
   const q=v?L.filter(i=>+i.comp_m>0):[];
@@ -438,17 +437,22 @@ function pintaMantendo(){const a=document.querySelector('#scTab [style*="max-hei
 function wireDest(b){
   b.querySelectorAll('[data-dest]').forEach(x=>x.onchange=()=>{const i=IT.find(z=>z.cod===x.dataset.dest);if(!i)return;i.destino=x.value||null;if(i.destino!=='atacado')i.dest_ok=null;
     agenda(i.cod,{destino:x.value,dest_ok:i.dest_ok||''});reg('destino '+i.cod+': '+(DEST[x.value]||'a definir'));pintaMantendo();});
-  b.querySelectorAll('[data-sgsel]').forEach(x=>x.onchange=()=>{x.checked?S.sel.add(x.dataset.sgsel):S.sel.delete(x.dataset.sgsel);const l=document.createElement('div');l.innerHTML=lote();const o=b.querySelector('#scTab>.box');if(o){o.replaceWith(l.firstElementChild);wireLote(b);}});
+  b.querySelectorAll('[data-sgsel]').forEach(x=>x.onchange=()=>{x.checked?S.sel.add(x.dataset.sgsel):S.sel.delete(x.dataset.sgsel);refazLote(b);});
+  let ult=null;b.querySelectorAll('[data-sgsel]').forEach((x,k,T)=>x.onclick=ev=>{if(ev.shiftKey&&ult!=null&&ult!==k){const [p,q]=ult<k?[ult,k]:[k,ult];for(let z=p;z<=q;z++){T[z].checked=x.checked;x.checked?S.sel.add(T[z].dataset.sgsel):S.sel.delete(T[z].dataset.sgsel);}refazLote(b);}ult=k;});
+  b.querySelectorAll('[data-sggrp]').forEach(x=>x.onchange=()=>{const L=lista().filter(({i})=>(i.linha||'Outros')===x.dataset.sggrp).map(({i})=>i.cod);L.forEach(c=>x.checked?S.sel.add(c):S.sel.delete(c));b.querySelectorAll('[data-sgsel]').forEach(z=>z.checked=S.sel.has(z.dataset.sgsel));refazLote(b);});
   wireLote(b);
   b.querySelectorAll('[data-parar]').forEach(x=>x.onchange=()=>{if(marcaParar([x.dataset.parar],x.checked))pintaMantendo();else x.checked=false;});
   b.querySelectorAll('[data-drok]').forEach(x=>x.onclick=()=>{const i=IT.find(z=>z.cod===x.dataset.drok);if(!i)return;const v=x.dataset.v;i.dest_ok=i.dest_ok===v?null:v;i.dest_por=quem();
     agenda(i.cod,{dest_ok:i.dest_ok||''});reg('direção '+(i.dest_ok||'desfez')+' '+i.cod);pintaTab();refazTopo();});}
-function wireLote(b){b.querySelectorAll('[data-plote]').forEach(x=>x.onclick=()=>{if(!S.sel.size)return;if(marcaParar([...S.sel],!!x.dataset.plote)){S.sel.clear();pintaMantendo();}});
-  const a=b.querySelector('#sgAll');if(a)a.onchange=()=>{const L=lista().map(({i})=>i.cod);if(a.checked)L.forEach(c=>S.sel.add(c));else L.forEach(c=>S.sel.delete(c));pintaTab();};
+function refazLote(b){const l=document.createElement('div');l.innerHTML=lote();const o=b.querySelector('#scTab>.lotew');if(o){o.replaceWith(l.firstElementChild);wireLote(b);}
+  b.querySelectorAll('[data-sggrp]').forEach(x=>{const L=lista().filter(({i})=>(i.linha||'Outros')===x.dataset.sggrp);x.checked=L.length>0&&L.every(({i})=>S.sel.has(i.cod));});}
+function wireLote(b){const lx=b.querySelector('[data-lotex]');if(lx)lx.onclick=()=>{S.sel.clear();pintaMantendo();};
+  b.querySelectorAll('[data-plote]').forEach(x=>x.onclick=()=>{if(!S.sel.size)return;if(marcaParar([...S.sel],!!x.dataset.plote)){S.sel.clear();pintaMantendo();}});
+  const a=b.querySelector('#sgAll');if(a)a.onchange=()=>{const L=lista().map(({i})=>i.cod);if(a.checked)L.forEach(c=>S.sel.add(c));else L.forEach(c=>S.sel.delete(c));b.querySelectorAll('[data-sgsel]').forEach(z=>z.checked=S.sel.has(z.dataset.sgsel));const m=a.checked;refazLote(b);const a2=b.querySelector('#sgAll');if(a2)a2.checked=m;};
   b.querySelectorAll('[data-lote]').forEach(x=>x.onclick=()=>{const [k,v]=x.dataset.lote.split(':');const cods=[...S.sel];if(!cods.length)return;
     if(cods.length>20&&!confirm(`Marcar ${cods.length} perfis como "${k==='bag'?(v==='com'?'com baguete':'sem baguete'):(DEST[v]||'A definir')}"?`))return;
     cods.forEach(c=>{const i=IT.find(z=>z.cod===c);if(!i)return;i[k]=v||null;const x2={[k]:v};if(k==='destino'&&v!=='atacado'){i.dest_ok=null;x2.dest_ok='';}agenda(c,x2);});
-    reg('marcou '+cods.length+' perfis: '+k+'='+(v||'vazio'));S.sel.clear();pintaTab();refazTopo();});}
+    reg('marcou '+cods.length+' perfis: '+k+'='+(v||'vazio'));S.sel.clear();pintaMantendo();});}
 function refazTopo(){const tp=document.querySelector('#scBox>div');if(!tp)return;const d=document.createElement('div');d.innerHTML=S.v==='dr'?drTopo():S.v==='sg'?sgTopo():'';if(d.firstElementChild)tp.replaceWith(d.firstElementChild);}
 const kgF=i=>i.kgm?Math.max(0,+i.est_f||0)*(+(C&&C.barra)||6)*i.kgm:0;
 function drTopo(){const A=IT.filter(i=>i.destino==='atacado'),ap=A.filter(i=>i.dest_ok==='aprovado'),rc=A.filter(i=>i.dest_ok==='recusado'),
