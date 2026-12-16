@@ -266,12 +266,22 @@ function touch(id){
 async function flush(){
   if (writing) { touch.t=setTimeout(flush,400); return; }
   if (!sess){ setSave("Sem conexão"); return; }
-  writing=true;
+  writing=true; let atual=null;
   try{
-    for (const id of [...pending.keys()]){ pending.delete(id); const m=models[id]; if(m){ const v=await rpc("precif_salvar",{p_token:sess.token, p_id:id, p_dados:m, p_base:vers[id]||null}); if(v) vers[id]=v; } }
+    for (const id of [...pending.keys()]){ atual=id; pending.delete(id); const m=models[id]; if(m){ const v=await rpc("precif_salvar",{p_token:sess.token, p_id:id, p_dados:m, p_base:vers[id]||null}); if(v) vers[id]=v; } }
     setSave("Salvo");
-  }catch(e){ setSave("Erro ao salvar"); if(/^(Em edição por|Alterado por)/.test(e.message)){ pending.clear(); writing=false; toast("🔒 "+e.message+". Carregando a versão mais nova; sua última alteração nesse kit não foi salva."); meuEdit=null; await load(); return; } if(e.auth){ showLogin("Sua sessão expirou. Entre novamente; a última alteração não foi salva."); } else toast("Não foi possível salvar: "+e.message+". Verifique a internet e tente de novo."); }
+  }catch(e){ setSave("Erro ao salvar"); if(/^(Em edição por|Alterado por)/.test(e.message)){ pending.clear(); writing=false; toast("🔒 "+e.message+". Carregando a versão mais nova; sua última alteração nesse kit não foi salva."); meuEdit=null; await load(); return; } if(e.auth){ showLogin("Sua sessão expirou. Entre novamente; a última alteração não foi salva."); } else { if(atual && models[atual]) pending.set(atual,true); toast("Não foi possível salvar: "+e.message+". Verifique a internet e toque em SALVAR."); } }
   writing=false;
+}
+/* Botão SALVAR: grava na hora o que estiver pendente e confirma na tela */
+async function salvarAgora(btn){
+  if(btn) btn.disabled=true;
+  clearTimeout(touch.t);
+  for(let i=0;i<50 && writing;i++) await new Promise(r=>setTimeout(r,200));
+  clearTimeout(touch.t);
+  if(pending.size && !writing) await flush();
+  if(sess && !pending.size && !writing && $("#save").textContent==="Salvo") toast("✅ Tudo salvo às "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}));
+  const b=$("#salvarJa"); if(b && !travas[ui.model]) b.disabled=false;
 }
 function toast(t){ const el=$("#toast"); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true, 3200); }
 
@@ -304,7 +314,7 @@ function renderSheet(){
   if (!sortedModels().length){ const ns=savedModels().length; v.innerHTML = `<div class="empty"><h2>Nenhum modelo de kit aberto</h2><p class="note">Crie um modelo (por exemplo, Frontal e Canto Redondo) e adicione os perfis pelo catálogo${ns?", ou abra um modelo salvo":""}.</p><div class="row" style="justify-content:center"><button class="btn primary" id="newModel">Novo modelo</button>${ns?`<button class="btn" id="openSaved">📂 Modelos salvos (${ns})</button>`:""}</div></div>`; $("#newModel").onclick=addModel; const os=$("#openSaved"); if(os) os.onclick=openSaved; return; }
   const m=curModel(), g=curGroup(m); saveUi(); if(m && renderSheet.ultimo!==ui.model){ renderSheet.ultimo=ui.model; evento("modelo",{modelo:m.nome}); }
   const ins = m.insumos||[];
-  let h = `<div class="row" style="justify-content:space-between"><div class="chips" role="group" aria-label="Modelos">${sortedModels().map(([id,x])=>`<button class="chip" data-m="${id}" aria-pressed="${id===ui.model}" ${travas[id]?`title="Em edição por ${esc(travas[id])}"`:""}>${esc(x.nome)}${travas[id]?" 🔒":""}</button>`).join("")}<button class="chip add" id="newModel">+ Modelo</button></div><div class="row"><button class="btn" id="saveModel" title="Guarda uma cópia deste modelo para abrir depois">💾 Salvar modelo</button><button class="btn" id="openSaved">📂 Modelos salvos (${savedModels().length})</button></div></div>`;
+  let h = `<div class="row" style="justify-content:space-between"><div class="chips" role="group" aria-label="Modelos">${sortedModels().map(([id,x])=>`<button class="chip" data-m="${id}" aria-pressed="${id===ui.model}" ${travas[id]?`title="Em edição por ${esc(travas[id])}"`:""}>${esc(x.nome)}${travas[id]?" 🔒":""}</button>`).join("")}<button class="chip add" id="newModel">+ Modelo</button></div><div class="row"><button class="btn primary" id="salvarJa" title="Salva agora as alterações deste kit">💾 SALVAR</button><button class="btn" id="saveModel" title="Guarda uma cópia deste modelo para abrir depois">💾 Salvar modelo</button><button class="btn" id="openSaved">📂 Modelos salvos (${savedModels().length})</button></div></div>`;
   h += `<div class="params">
     <label class="param"><span class="lbl">Nome do modelo</span><input id="p-nome" value="${esc(m.nome)}"></label>
     <label class="param"><span class="lbl">Custo kg alumínio</span><span class="in"><input id="p-alu" class="num" value="${n2(m.aluminio)}"><span class="unit">R$/kg</span></span></label>
@@ -361,7 +371,7 @@ function bindSheet(v,m,g){
   v.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ ui.model=b.dataset.m; ui.group=null; renderSheet(); });
   v.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{ ui.group=b.dataset.g; renderSheet(); });
   $("#newModel",v).onclick=addModel;
-  { const sm=$("#saveModel",v); if(sm) sm.onclick=()=>saveModelCopy(m); const os=$("#openSaved",v); if(os) os.onclick=openSaved; }
+  { const sj=$("#salvarJa",v); if(sj) sj.onclick=()=>salvarAgora(sj); const sm=$("#saveModel",v); if(sm) sm.onclick=()=>saveModelCopy(m); const os=$("#openSaved",v); if(os) os.onclick=openSaved; }
   const on=(sel,fn)=>{ const e=$(sel,v); if(e) e.onchange=()=>{ fn(e.value); ch(); }; };
   on("#p-nome", x=>m.nome=x.trim()||m.nome);
   on("#p-alu", x=>m.aluminio=pnum(x)??0);
