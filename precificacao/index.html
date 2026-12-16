@@ -252,8 +252,6 @@ function calcKit(m, g, k){
   const sugerida = alvo!=null && alvo<1 ? custo/(1-alvo) : null;
   return {rows, perfis, insumos, acess, ipi, emb, custo, venda, margem, peso, sugerida};
 }
-/* Insumos só aparecem nos modelos que já usam (ex.: escovinhas do KJ/KP) */
-const insumosUsados = m => (m.insumos||[]).filter(i=>+i.valor>0 || (m.grupos||[]).some(g=>(g.linhas||[]).some(l=>l.tipo==="insumo"&&l.insumo===i.id)));
 const mClass = m => m==null ? "" : m>=0.35 ? "ok" : m>=0.2 ? "low" : "bad";
 
 /* ---------- persistência ---------- */
@@ -305,13 +303,14 @@ function renderSheet(){
   if (!loaded){ v.innerHTML = `<div class="empty"><h2>Carregando os modelos de kit…</h2></div>`; return; }
   if (!sortedModels().length){ const ns=savedModels().length; v.innerHTML = `<div class="empty"><h2>Nenhum modelo de kit aberto</h2><p class="note">Crie um modelo (por exemplo, Frontal e Canto Redondo) e adicione os perfis pelo catálogo${ns?", ou abra um modelo salvo":""}.</p><div class="row" style="justify-content:center"><button class="btn primary" id="newModel">Novo modelo</button>${ns?`<button class="btn" id="openSaved">📂 Modelos salvos (${ns})</button>`:""}</div></div>`; $("#newModel").onclick=addModel; const os=$("#openSaved"); if(os) os.onclick=openSaved; return; }
   const m=curModel(), g=curGroup(m); saveUi(); if(m && renderSheet.ultimo!==ui.model){ renderSheet.ultimo=ui.model; evento("modelo",{modelo:m.nome}); }
-  const ins = insumosUsados(m);
+  const ins = m.insumos||[];
   let h = `<div class="row" style="justify-content:space-between"><div class="chips" role="group" aria-label="Modelos">${sortedModels().map(([id,x])=>`<button class="chip" data-m="${id}" aria-pressed="${id===ui.model}" ${travas[id]?`title="Em edição por ${esc(travas[id])}"`:""}>${esc(x.nome)}${travas[id]?" 🔒":""}</button>`).join("")}<button class="chip add" id="newModel">+ Modelo</button></div><div class="row"><button class="btn" id="saveModel" title="Guarda uma cópia deste modelo para abrir depois">💾 Salvar modelo</button><button class="btn" id="openSaved">📂 Modelos salvos (${savedModels().length})</button></div></div>`;
   h += `<div class="params">
     <label class="param"><span class="lbl">Nome do modelo</span><input id="p-nome" value="${esc(m.nome)}"></label>
     <label class="param"><span class="lbl">Custo kg alumínio</span><span class="in"><input id="p-alu" class="num" value="${n2(m.aluminio)}"><span class="unit">R$/kg</span></span></label>
     <label class="param"><span class="lbl">Custo metro embalagem</span><span class="in"><input id="p-emb" class="num" value="${n2(m.embalagem)}"><span class="unit">R$/m · maior medida</span></span></label>
     ${ins.map(i=>`<div class="param"><input class="lbl" data-insn="${i.id}" value="${esc(i.nome)}" style="border:0;padding:0;background:transparent"><span class="in"><input class="num" data-insv="${i.id}" value="${n2(i.valor)}"><span class="unit">R$/m</span><button class="btn ghost" data-insdel="${i.id}" title="Remover insumo">×</button></span></div>`).join("")}
+    <button class="param btn" id="addIns" style="justify-content:center;border-style:dashed;color:var(--muted)">+ Insumo por metro</button>
   </div>`;
   h += `<div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="chips" role="group" aria-label="Grupos">${m.grupos.map(x=>`<button class="chip" data-g="${x.id}" aria-pressed="${x.id===ui.group}">${esc(x.nome)}</button>`).join("")}<button class="chip add" id="addGroup">+ Grupo</button></div>
     ${g?`<div class="row"><label class="row"><span class="lbl">Grupo</span><input id="g-nome" value="${esc(g.nome)}" style="width:110px"></label><label class="row"><span class="lbl">Margem alvo</span><input id="g-alvo" class="num" style="width:60px" value="${g.margemAlvo??""}" placeholder="—"><span class="muted">%</span></label></div>`:""}</div>`;
@@ -333,9 +332,9 @@ function renderSheet(){
   h += `<tr class="sec"><td class="stick">Perfis de alumínio</td>${g.kits.map(()=>"<td></td>").join("")}<td></td></tr>`;
   h += perf.map(lineRow).join("");
   h += `<tr><td class="stick"><div class="row"><button class="btn" id="addPerfCat">+ Perfil do catálogo</button><button class="btn ghost" id="addPerfMan">+ Perfil manual</button></div></td>${g.kits.map(()=>"<td></td>").join("")}<td></td></tr>`;
-  h += `<tr class="sec"><td class="stick">${ins.length?"Insumos e custos fixos":"Custos fixos"}</td>${g.kits.map(()=>"<td></td>").join("")}<td></td></tr>`;
+  h += `<tr class="sec"><td class="stick">Insumos e custos fixos</td>${g.kits.map(()=>"<td></td>").join("")}<td></td></tr>`;
   h += insl.map(lineRow).join("");
-  if (ins.length) h += `<tr><td class="stick"><button class="btn ghost" id="addInsLine">+ Insumo na composição</button></td>${g.kits.map(()=>"<td></td>").join("")}<td></td></tr>`;
+  h += `<tr><td class="stick"><button class="btn ghost" id="addInsLine" ${ins.length?"":"disabled"}>+ Insumo na composição</button></td>${g.kits.map(()=>"<td></td>").join("")}<td></td></tr>`;
   h += `<tr><td class="stick"><div class="row"><span style="width:200px">Custo acessório (R$/kit)</span><input id="g-acess" class="num" value="${n2(g.acessorio)}"></div></td>${res.map(r=>`<td class="v">${n2(r.acess)}</td>`).join("")}<td></td></tr>`;
   h += `<tr><td class="stick"><div class="row"><span style="width:200px">IPI (%)</span><input id="g-ipi" class="num" value="${n2(g.ipi)}"></div></td>${res.map(r=>`<td class="v">${n2(r.ipi)}</td>`).join("")}<td></td></tr>`;
   h += `<tr><td class="stick">Embalagem <span class="muted">(R$/m × maior medida)</span></td>${res.map(r=>`<td class="v">${n2(r.emb)}</td>`).join("")}<td></td></tr>`;
@@ -370,6 +369,7 @@ function bindSheet(v,m,g){
   v.querySelectorAll("[data-insn]").forEach(e=>e.onchange=()=>{ m.insumos.find(i=>i.id===e.dataset.insn).nome=e.value; ch(); });
   v.querySelectorAll("[data-insv]").forEach(e=>e.onchange=()=>{ m.insumos.find(i=>i.id===e.dataset.insv).valor=pnum(e.value)??0; ch(); });
   v.querySelectorAll("[data-insdel]").forEach(b=>b.onclick=()=>confirmBtn(b,()=>{ const iid=b.dataset.insdel; m.insumos=m.insumos.filter(i=>i.id!==iid); m.grupos.forEach(gg=>gg.linhas=gg.linhas.filter(l=>!(l.tipo==="insumo"&&l.insumo===iid))); ch(); }));
+  $("#addIns",v).onclick=()=>{ (m.insumos ||= []).push({id:uid(), nome:"Novo insumo", valor:0}); ch(); };
   $("#addGroup",v).onclick=()=>{ const ng={id:uid(), nome:"Grupo "+(m.grupos.length+1), acessorio:0, ipi:0, linhas:[], kits:[{id:uid(), rotulo:"1000x1900", L:1, H:1.9, venda:null}]}; m.grupos.push(ng); ui.group=ng.id; ch(); };
   if (!g) return;
   on("#g-nome", x=>g.nome=x.trim()||g.nome);
@@ -398,7 +398,7 @@ function bindSheet(v,m,g){
   $("#addKit",v).onclick=()=>{ const last=g.kits[g.kits.length-1]; g.kits.push({id:uid(), rotulo:"Novo", L:last?.L||1, H:last?.H||1.9, venda:null}); ch(); };
   $("#addPerfCat",v).onclick=()=>openPicker(c=>{ const insAt=g.linhas.findIndex(l=>l.tipo==="insumo"); const nl={id:uid(), tipo:"perfil", funcao:c.n, codigo:c.c, catId:c.id, peso:c.p, medida:/Trilho|Capa|Guia|Click|Travessa/i.test(c.n)?"L":"H", qtd:1}; insAt<0?g.linhas.push(nl):g.linhas.splice(insAt,0,nl); ch(); });
   $("#addPerfMan",v).onclick=()=>{ const insAt=g.linhas.findIndex(l=>l.tipo==="insumo"); const nl={id:uid(), tipo:"perfil", funcao:"", codigo:"", peso:0, medida:"L", qtd:1}; insAt<0?g.linhas.push(nl):g.linhas.splice(insAt,0,nl); ch(); };
-  const ai=$("#addInsLine",v); if(ai) ai.onclick=()=>{ const i0=insumosUsados(m)[0]; if(!i0) return; g.linhas.push({id:uid(), tipo:"insumo", funcao:i0.nome, insumo:i0.id, medida:"H", qtd:1}); ch(); };
+  const ai=$("#addInsLine",v); if(ai) ai.onclick=()=>{ if(!m.insumos?.length) return; g.linhas.push({id:uid(), tipo:"insumo", funcao:m.insumos[0].nome, insumo:m.insumos[0].id, medida:"H", qtd:1}); ch(); };
   $("#delGroup",v).onclick=e=>confirmBtn(e.currentTarget,()=>{ m.grupos=m.grupos.filter(x=>x.id!==g.id); ui.group=null; ch(); });
   $("#delModel",v).onclick=e=>confirmBtn(e.currentTarget, async ()=>{ const mid=ui.model; if(travas[mid]){ toast("🔒 Em edição por "+travas[mid]+"."); return; } delete models[mid]; ui.model=null; ui.group=null; renderSheet(); try{ await rpc("precif_excluir",{p_token:sess.token, p_id:mid}); setSave("Salvo"); }catch(err){ toast("Não foi possível excluir o modelo: "+err.message); load(); } });
 }
@@ -411,7 +411,7 @@ const dataBR = iso => { try{ return new Date(iso).toLocaleString("pt-BR",{day:"2
 function saveModelCopy(m){
   if(!m) return; const md=$("#modal");
   md.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="Salvar modelo" style="width:min(480px,100%)"><div class="row" style="justify-content:space-between"><h2>Salvar modelo</h2><button class="btn" id="sv-x">Fechar</button></div>
-    <p class="note">Guarda uma cópia de <b>${esc(m.nome)}</b> como está agora (perfis, custos, grupos e tamanhos). Depois você abre em <b>📂 Modelos salvos</b>.</p>
+    <p class="note">Guarda uma cópia de <b>${esc(m.nome)}</b> como está agora (perfis, insumos, grupos e tamanhos). Depois você abre em <b>📂 Modelos salvos</b>.</p>
     <label class="param"><span class="lbl">Nome para salvar</span><input id="sv-nome" value="${esc(m.nome)}"></label>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" id="sv-ok">💾 Salvar</button></div></div>`;
   md.hidden=false; md.onclick=e=>{ if(e.target===md) closeModal(); }; $("#sv-x",md).onclick=closeModal;
@@ -517,7 +517,7 @@ function renderReport(){
     h += `</div>`;
     const ins=r.rows.filter(x=>x.l.tipo==="insumo");
     if (ins.length) h += `<div class="note">${ins.map(x=>`${esc(x.l.funcao)}: ${n2(x.metros)} m · ${brl(x.v)}`).join(" &nbsp;·&nbsp; ")}</div>`;
-    h += `<div class="sum"><div><span class="lbl">Perfis</span><b>${brl(r.perfis)}</b></div>${r.insumos?`<div><span class="lbl">Insumos</span><b>${brl(r.insumos)}</b></div>`:""}<div><span class="lbl">Acessório</span><b>${brl(r.acess)}</b></div><div><span class="lbl">Embalagem</span><b>${brl(r.emb)}</b></div>${r.ipi?`<div><span class="lbl">IPI</span><b>${brl(r.ipi)}</b></div>`:""}<div><span class="lbl">Peso alumínio</span><b>${n2(r.peso,3)} kg</b></div><div class="hl"><span class="lbl">Valor de custo</span><b>${brl(r.custo)}</b></div><div class="hl"><span class="lbl">Valor de venda</span><b>${brl(r.venda)}</b></div><div><span class="lbl">Margem</span><b class="margin ${mClass(r.margem)}">${r.margem==null?"—":n2(r.margem*100,1)+"%"}</b></div></div></article>`;
+    h += `<div class="sum"><div><span class="lbl">Perfis</span><b>${brl(r.perfis)}</b></div><div><span class="lbl">Insumos</span><b>${brl(r.insumos)}</b></div><div><span class="lbl">Acessório</span><b>${brl(r.acess)}</b></div><div><span class="lbl">Embalagem</span><b>${brl(r.emb)}</b></div>${r.ipi?`<div><span class="lbl">IPI</span><b>${brl(r.ipi)}</b></div>`:""}<div><span class="lbl">Peso alumínio</span><b>${n2(r.peso,3)} kg</b></div><div class="hl"><span class="lbl">Valor de custo</span><b>${brl(r.custo)}</b></div><div class="hl"><span class="lbl">Valor de venda</span><b>${brl(r.venda)}</b></div><div><span class="lbl">Margem</span><b class="margin ${mClass(r.margem)}">${r.margem==null?"—":n2(r.margem*100,1)+"%"}</b></div></div></article>`;
   }
   v.innerHTML = h + `</div>`;
   $("#r-m",v).onchange=e=>{ ui.rModel=e.target.value; ui.rGroup=null; ui.rKit="all"; saveUi(); renderReport(); };
@@ -561,7 +561,7 @@ async function makePdf(dl,m,g,kits,btn){
         y+=22; doc.setDrawColor(230); doc.line(M,y,W-M,y); y+=2;
       }
       for (const x of r.rows.filter(z=>z.l.tipo==="insumo")){ doc.text(`${x.l.funcao}: ${fmt(x.metros)} m`, M+30, y+5); doc.text(money(x.v), W-M, y+5, {align:"right"}); y+=7; }
-      y+=4; const lines=[["Perfis",money(r.perfis)],...(r.insumos?[["Insumos",money(r.insumos)]]:[]),["Acessório",money(r.acess)],["IPI",money(r.ipi)],["Embalagem",money(r.emb)],["Peso alumínio",n2(r.peso,3)+" kg"],["Valor de custo",money(r.custo)],["Valor de venda",r.venda==null?"—":money(r.venda)],["Margem",r.margem==null?"—":n2(r.margem*100,1)+"%"]];
+      y+=4; const lines=[["Perfis",money(r.perfis)],["Insumos",money(r.insumos)],["Acessório",money(r.acess)],["IPI",money(r.ipi)],["Embalagem",money(r.emb)],["Peso alumínio",n2(r.peso,3)+" kg"],["Valor de custo",money(r.custo)],["Valor de venda",r.venda==null?"—":money(r.venda)],["Margem",r.margem==null?"—":n2(r.margem*100,1)+"%"]];
       if (y>230){ doc.addPage(); y=20; }
       for (const [a,b] of lines){ const big=/custo|venda/.test(a); doc.setFont("helvetica",big?"bold":"normal"); doc.setFontSize(big?11:9); doc.text(a, 120, y); doc.text(b, W-M, y, {align:"right"}); y+=big?6:5; }
       doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(120); doc.text("Pesos e desenhos do catálogo TEXA são demonstrativos; confirme com o fornecedor.", M, 288);
